@@ -55,7 +55,9 @@ private struct PlatformPageView: View {
     var body: some View {
         GeometryReader { geo in
             let totalWeight = platform.pages.reduce(0) { $0 + $1.weight }
-            let available = geo.size.height - headerHeight - cardSpacing * CGFloat(platform.pages.count)
+            // Reserve room for the floating tab bar so the last card never
+            // slides underneath it.
+            let available = geo.size.height - headerHeight - cardSpacing * CGFloat(platform.pages.count) - 86
             VStack(spacing: cardSpacing) {
                 header
                     .frame(height: headerHeight)
@@ -87,7 +89,7 @@ private struct PlatformPageView: View {
                 .background(platform.accent, in: Circle())
             Text(platform.name)
                 .font(.headline)
-            Text("b38")
+            Text("b39")
                 .font(.caption2.weight(.medium))
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 6)
@@ -154,6 +156,22 @@ private struct SectionCardView: View {
                 if let parcelsState, !showPage {
                     ParcelListPanel(state: parcelsState) { showPage = true }
                         .transition(.opacity)
+                }
+                if platform.id == "pinduoduo", let nav = store.navDebug[cardKey] {
+                    VStack {
+                        Spacer()
+                        HStack {
+                            Text(nav)
+                                .font(.system(size: 9, design: .monospaced))
+                                .foregroundStyle(.white.opacity(0.9))
+                                .lineLimit(2)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 3)
+                                .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 6))
+                            Spacer()
+                        }
+                    }
+                    .padding(6)
                 }
                 if !page.parcels.isEmpty, parcelsState == nil, let dbg = store.parcelsDebug[cardKey] {
                     VStack {
