@@ -35,7 +35,7 @@ struct Platform: Identifiable {
             systemImage: "bag",
             accent: Color(red: 1.0, green: 0.42, blue: 0.0),
             pages: [
-                PlatformPage(title: "身份码", url: URL(string: "https://pages-fast.m.taobao.com/wow/z/uniapp/1011717/last-mile-fe/end-collect-platform/identity-code")!),
+                PlatformPage(title: "身份码", url: URL(string: "https://pages-fast.m.taobao.com/wow/z/uniapp/1011717/last-mile-fe/end-collect-platform/identity-code")!, extractor: "taobao"),
                 PlatformPage(title: "待取包裹", url: URL(string: "https://pages-fast.m.taobao.com/wow/z/uniapp/1100333/last-mile-fe/m-end-school-tab/home")!, weight: 1.5, parcels: "generic")
             ],
             logoutDomains: ["taobao.com", "tmall.com", "cainiao.com", "alipay.com"],
