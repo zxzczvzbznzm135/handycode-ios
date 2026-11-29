@@ -44,7 +44,6 @@ final class WebViewStore: NSObject, ObservableObject {
 
     /// Latest native pending-parcels state per card key.
     @Published var parcels: [String: ParcelsState] = [:]
-    @Published var parcelsDebug: [String: String] = [:]
 
     private static func loadScript(_ name: String) -> String? {
         guard let url = Bundle.main.url(forResource: name, withExtension: "js"),
@@ -252,7 +251,6 @@ final class WebViewStore: NSObject, ObservableObject {
     }
 
     func applyGenericParcels(_ obj: [String: Any], key: String) {
-        if let dbg = obj["debug"] as? String { parcelsDebug[key] = dbg }
         let state = obj["state"] as? String ?? "loading"
         switch state {
         case "items":
