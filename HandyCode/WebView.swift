@@ -11,6 +11,21 @@ struct ExtractedCode {
     var sig: String = ""
 }
 
+/// One pending parcel reduced to what matters: its pickup code.
+struct ParcelItem: Identifiable {
+    var id: String
+    var code: String
+    var title: String = ""
+    var detail: String = ""
+}
+
+/// Native pending-parcels state for a card: "items" or "empty".
+/// (Login / loading / error states keep the official page visible instead.)
+struct ParcelsState {
+    var status: String
+    var items: [ParcelItem] = []
+}
+
 /// Owns one persistent WKWebView per (platform, page) so logins and page state
 /// survive tab switches. Web data lives in the default (persistent) store,
 /// so platform logins also survive app restarts.
@@ -22,6 +37,9 @@ final class WebViewStore: NSObject, ObservableObject {
 
     /// Latest natively re-drawn code per card key ("platform#pageIndex").
     @Published var codes: [String: ExtractedCode] = [:]
+
+    /// Latest native pending-parcels state per card key.
+    @Published var parcels: [String: ParcelsState] = [:]
 
     private static func loadScript(_ name: String) -> String? {
         guard let url = Bundle.main.url(forResource: name, withExtension: "js"),
@@ -43,19 +61,23 @@ final class WebViewStore: NSObject, ObservableObject {
         // (they are loaded in the same web view via the UI delegate below).
         config.preferences.javaScriptCanOpenWindowsAutomatically = true
 
-        // Pinduoduo serves a desktop page to iPad-class web views; the original
-        // Android app's trick was to present a phone-sized same-origin wrapper.
-        // Here the platform-specific script is injected into the real page instead.
-        if platform.id == "pinduoduo", let script = Self.loadScript("pdd-same-origin") {
-            config.userContentController.addUserScript(
-                WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true)
-            )
-        }
-
         // Barcode extractor: recognises the official barcode on identity pages
         // and publishes it for native re-drawing (see ExtractedCode).
         let extractor = platform.pages[pageIndex].extractor
         if !extractor.isEmpty, let script = Self.loadScript("hc-extract-\(extractor)") {
+            config.userContentController.addUserScript(
+                WKUserScript(source: script, injectionTime: .atDocumentEnd, forMainFrameOnly: true)
+            )
+        }
+
+        // Pending-parcels extractor: JD reuses the original app's jd-orders.js
+        // (hooks the orders API at document start); Taobao/PDD use a DOM scraper.
+        let parcelsKind = platform.pages[pageIndex].parcels
+        if parcelsKind == "jd", let script = Self.loadScript("jd-orders") {
+            config.userContentController.addUserScript(
+                WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: false)
+            )
+        } else if parcelsKind == "generic", let script = Self.loadScript("hc-extract-parcels") {
             config.userContentController.addUserScript(
                 WKUserScript(source: script, injectionTime: .atDocumentEnd, forMainFrameOnly: true)
             )
@@ -71,6 +93,9 @@ final class WebViewStore: NSObject, ObservableObject {
         webView.load(URLRequest(url: platform.pages[pageIndex].url))
         if !extractor.isEmpty {
             startCodePolling(webView, key: key)
+        }
+        if !parcelsKind.isEmpty {
+            startParcelsPolling(webView, key: key, kind: parcelsKind)
         }
         return webView
     }
@@ -100,6 +125,7 @@ final class WebViewStore: NSObject, ObservableObject {
                     for (index, page) in platform.pages.enumerated() {
                         let key = self.key(platform: platform, pageIndex: index)
                         self.codes[key] = nil
+                        self.parcels[key] = nil
                         self.webViews[key]?.load(URLRequest(url: page.url))
                     }
                 }
@@ -148,6 +174,73 @@ final class WebViewStore: NSObject, ObservableObject {
             }
         }
         codeTimers[id] = timer
+    }
+
+    private func startParcelsPolling(_ webView: WKWebView, key: String, kind: String) {
+        let id = ObjectIdentifier(webView)
+        let expression = kind == "jd"
+            ? "window.HandyJdOrders?JSON.stringify(window.HandyJdOrders.snapshot()):null"
+            : "window.__hcParcels?JSON.stringify(window.__hcParcels):null"
+        let timer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self, weak webView] _ in
+            guard let self, let webView else { return }
+            webView.evaluateJavaScript(expression) { result, _ in
+                guard let json = result as? String,
+                      let data = json.data(using: .utf8),
+                      let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+                    if self.parcels[key] != nil { self.parcels[key] = nil }
+                    return
+                }
+                if kind == "jd" {
+                    self.applyJdParcels(obj, key: key)
+                } else {
+                    self.applyGenericParcels(obj, key: key)
+                }
+            }
+        }
+        codeTimers[id] = timer
+    }
+
+    private func applyJdParcels(_ obj: [String: Any], key: String) {
+        let login = obj["login"] as? Bool ?? false
+        let problem = obj["problem"] as? String ?? ""
+        let ready = obj["ready"] as? Bool ?? false
+        guard !login, problem.isEmpty, ready else {
+            if parcels[key] != nil { parcels[key] = nil }
+            return
+        }
+        let orders = obj["orders"] as? [[String: Any]] ?? []
+        let items = orders.compactMap { o -> ParcelItem? in
+            guard (o["arrived"] as? Bool ?? false) else { return nil }
+            let code = o["code"] as? String ?? ""
+            guard !code.isEmpty else { return nil }
+            let station = o["station"] as? String ?? ""
+            let detail = o["detail"] as? String ?? ""
+            let sub = [station.isEmpty ? "" : "已派送至 \(station)", detail]
+                .filter { !$0.isEmpty }.joined(separator: " · ")
+            return ParcelItem(id: o["id"] as? String ?? code, code: code,
+                              title: o["name"] as? String ?? "", detail: sub)
+        }
+        parcels[key] = ParcelsState(status: items.isEmpty ? "empty" : "items", items: items)
+    }
+
+    private func applyGenericParcels(_ obj: [String: Any], key: String) {
+        let state = obj["state"] as? String ?? "loading"
+        switch state {
+        case "items":
+            let raw = obj["items"] as? [[String: Any]] ?? []
+            let items = raw.compactMap { o -> ParcelItem? in
+                let code = o["code"] as? String ?? ""
+                guard !code.isEmpty else { return nil }
+                return ParcelItem(id: code, code: code,
+                                  title: o["title"] as? String ?? "",
+                                  detail: o["detail"] as? String ?? "")
+            }
+            parcels[key] = ParcelsState(status: items.isEmpty ? "empty" : "items", items: items)
+        case "empty":
+            parcels[key] = ParcelsState(status: "empty", items: [])
+        default:
+            if parcels[key] != nil { parcels[key] = nil }
+        }
     }
 
     /// A barcode image taller than it is wide is a sideways code: rotate it upright.
