@@ -45,33 +45,6 @@ final class WebViewStore: NSObject, ObservableObject {
     /// Latest native pending-parcels state per card key.
     @Published var parcels: [String: ParcelsState] = [:]
     @Published var parcelsDebug: [String: String] = [:]
-    @Published var navDebug: [String: String] = [:]
-    private var navChains: [String: [String]] = [:]
-
-    private func recordNav(_ webView: WKWebView) {
-        guard let key = webViews.first(where: { $0.value === webView })?.key,
-              key.hasPrefix("pdd#"),
-              let url = webView.url else { return }
-        let step = url.path + (url.query.map { "?" + $0 } ?? "")
-        var chain = navChains[key] ?? []
-        if chain.last != step {
-            chain.append(step)
-            if chain.count > 6 { chain.removeFirst(chain.count - 6) }
-            navChains[key] = chain
-            navDebug[key] = chain.joined(separator: " > ")
-        }
-    }
-
-    private static func loadScript(_ name: String) -> String? {
-        guard let url = Bundle.main.url(forResource: name, withExtension: "js"),
-              let source = try? String(contentsOf: url, encoding: .utf8) else { return nil }
-        return source
-    }
-
-    private func key(platform: Platform, pageIndex: Int) -> String {
-        "\(platform.id)#\(pageIndex)"
-    }
-
     func webView(for platform: Platform, pageIndex: Int) -> WKWebView {
         let key = key(platform: platform, pageIndex: pageIndex)
         if let existing = webViews[key] { return existing }
@@ -370,18 +343,9 @@ extension WebViewStore: WKNavigationDelegate, WKUIDelegate {
         decisionHandler(.allow)
     }
 
-    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
-        recordNav(webView)
-    }
-
-    func webView(_ webView: WKWebView, didReceiveServerRedirectForProvisionalNavigation navigation: WKNavigation!) {
-        recordNav(webView)
-    }
-
     /// The JD identity card sometimes ends up on the order-list host after a
     /// login detour; steer it back to the identity-code page (throttled).
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        recordNav(webView)
         guard let key = webViews.first(where: { $0.value === webView })?.key,
               let url = webView.url else { return }
         // Pinduoduo: a successful SMS login lands on the H5 home page
