@@ -89,7 +89,7 @@ private struct PlatformPageView: View {
                 .background(platform.accent, in: Circle())
             Text(platform.name)
                 .font(.headline)
-            Text("b39")
+            Text("b40")
                 .font(.caption2.weight(.medium))
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 6)
@@ -157,7 +157,7 @@ private struct SectionCardView: View {
                     ParcelListPanel(state: parcelsState) { showPage = true }
                         .transition(.opacity)
                 }
-                if platform.id == "pinduoduo", let nav = store.navDebug[cardKey] {
+                if platform.id == "pdd", let nav = store.navDebug[cardKey] {
                     VStack {
                         Spacer()
                         HStack {
