@@ -17,6 +17,9 @@
   // ---- results gathered from API JSON (rendering-independent) ----
   var apiItems = {}; // code -> {code, title, detail}
   var nodeBudget = 0;
+  var keyNames = {};
+  var bigLen = 0;
+  var bigHead = '';
 
   function summarise(obj, code) {
     var parts = [];
@@ -49,6 +52,9 @@
     }
     if (typeof node === 'object') {
       var keys = Object.keys(node);
+      for (var ki = 0; ki < keys.length; ki++) {
+        if (Object.keys(keyNames).length < 40) keyNames[keys[ki]] = true;
+      }
       for (var j = 0; j < keys.length; j++) walk(node[keys[j]], node, depth + 1);
     }
   }
@@ -65,6 +71,11 @@
       if (a < 0 || b <= a) return;
       try { data = JSON.parse(text.slice(a, b + 1)); } catch (e2) { return; }
     }
+    if (text.length > bigLen) {
+      bigLen = text.length;
+      var bi = text.indexOf('{');
+      bigHead = text.slice(bi, bi + 130).replace(/\s+/g, ' ');
+    }
     nodeBudget = 20000;
     walk(data, null, 0);
   }
@@ -75,9 +86,9 @@
   function notePath(u) {
     try {
       var path = new URL(String(u), location.href).pathname;
-      if (recentPaths[recentPaths.length - 1] !== path) {
+      if (recentPaths.indexOf(path) === -1) {
         recentPaths.push(path);
-        if (recentPaths.length > 4) recentPaths.shift();
+        if (recentPaths.length > 10) recentPaths.shift();
       }
     } catch (e) {}
   }
@@ -124,7 +135,9 @@
   function report(obj) {
     obj.debug = 'api:' + Object.keys(apiItems).length
       + ' scan:' + scanCount
-      + (recentPaths.length ? ' ' + recentPaths.join(' | ') : '');
+      + '\nkeys:' + Object.keys(keyNames).slice(0, 25).join(',')
+      + (recentPaths.length ? '\n' + recentPaths.map(function (x) { return x.replace('/h5/', '').replace(/\/1\.0\/$/, ''); }).join(' | ') : '')
+      + (bigHead ? '\nbig:' + bigHead : '');
     window.__hcParcels = obj;
     try { if (window.top !== window) window.top.__hcParcels = obj; } catch (e) {}
     try {
