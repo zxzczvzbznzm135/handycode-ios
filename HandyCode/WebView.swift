@@ -34,6 +34,7 @@ final class WebViewStore: NSObject, ObservableObject {
 
     private var webViews: [String: WKWebView] = [:]
     private var codeTimers: [ObjectIdentifier: Timer] = [:]
+    private var messageProxies: [String: ParcelsMessageProxy] = [:]
 
     /// Latest natively re-drawn code per card key ("platform#pageIndex").
     @Published var codes: [String: ExtractedCode] = [:]
@@ -61,6 +62,15 @@ final class WebViewStore: NSObject, ObservableObject {
         // (they are loaded in the same web view via the UI delegate below).
         config.preferences.javaScriptCanOpenWindowsAutomatically = true
 
+        // Pinduoduo's H5 talks to its API through the official same-origin
+        // /proxy endpoint; the original app's script sets that up and adds
+        // station-location fallbacks. (Removing it broke PDD's data flow.)
+        if platform.id == "pinduoduo", let script = Self.loadScript("pdd-same-origin") {
+            config.userContentController.addUserScript(
+                WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true)
+            )
+        }
+
         // Barcode extractor: recognises the official barcode on identity pages
         // and publishes it for native re-drawing (see ExtractedCode).
         let extractor = platform.pages[pageIndex].extractor
@@ -78,8 +88,11 @@ final class WebViewStore: NSObject, ObservableObject {
                 WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: false)
             )
         } else if parcelsKind == "generic", let script = Self.loadScript("hc-extract-parcels") {
+            let proxy = ParcelsMessageProxy(store: self, key: key)
+            messageProxies[key] = proxy
+            config.userContentController.add(proxy, name: "hcParcels")
             config.userContentController.addUserScript(
-                WKUserScript(source: script, injectionTime: .atDocumentEnd, forMainFrameOnly: true)
+                WKUserScript(source: script, injectionTime: .atDocumentEnd, forMainFrameOnly: false)
             )
         }
 
@@ -223,7 +236,7 @@ final class WebViewStore: NSObject, ObservableObject {
         parcels[key] = ParcelsState(status: items.isEmpty ? "empty" : "items", items: items)
     }
 
-    private func applyGenericParcels(_ obj: [String: Any], key: String) {
+    func applyGenericParcels(_ obj: [String: Any], key: String) {
         let state = obj["state"] as? String ?? "loading"
         switch state {
         case "items":
@@ -256,6 +269,27 @@ final class WebViewStore: NSObject, ObservableObject {
             image.draw(in: CGRect(x: -image.size.width / 2, y: -image.size.height / 2,
                                   width: image.size.width, height: image.size.height))
         }
+    }
+}
+
+/// Receives parcel-scraper results posted from any frame of a parcels web view
+/// (the Taobao pending page may render its list inside an iframe, where the
+/// store's main-frame polling cannot see it).
+final class ParcelsMessageProxy: NSObject, WKScriptMessageHandler {
+    private weak var store: WebViewStore?
+    private let key: String
+
+    init(store: WebViewStore, key: String) {
+        self.store = store
+        self.key = key
+    }
+
+    func userContentController(_ userContentController: WKUserContentController,
+                               didReceive message: WKScriptMessage) {
+        guard let json = message.body as? String,
+              let data = json.data(using: .utf8),
+              let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return }
+        store?.applyGenericParcels(obj, key: key)
     }
 }
 
