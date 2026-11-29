@@ -89,7 +89,7 @@ private struct PlatformPageView: View {
                 .background(platform.accent, in: Circle())
             Text(platform.name)
                 .font(.headline)
-            Text("b43")
+            Text("b44")
                 .font(.caption2.weight(.medium))
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 6)
@@ -156,22 +156,6 @@ private struct SectionCardView: View {
                 if let parcelsState, !showPage {
                     ParcelListPanel(state: parcelsState) { showPage = true }
                         .transition(.opacity)
-                }
-                if !page.parcels.isEmpty, parcelsState == nil, let dbg = store.parcelsDebug[cardKey] {
-                    VStack {
-                        Spacer()
-                        HStack {
-                            Text(dbg)
-                                .font(.system(size: 9, design: .monospaced))
-                                .foregroundStyle(.white.opacity(0.9))
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 3)
-                                .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 6))
-                            Spacer()
-                        }
-                    }
-                    .padding(6)
-                    .allowsHitTesting(false)
                 }
                 if showPage, hasNative {
                     VStack {
