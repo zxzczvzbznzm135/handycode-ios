@@ -42,6 +42,7 @@ final class WebViewStore: NSObject, ObservableObject {
 
     /// Latest native pending-parcels state per card key.
     @Published var parcels: [String: ParcelsState] = [:]
+    @Published var parcelsDebug: [String: String] = [:]
 
     private static func loadScript(_ name: String) -> String? {
         guard let url = Bundle.main.url(forResource: name, withExtension: "js"),
@@ -238,6 +239,7 @@ final class WebViewStore: NSObject, ObservableObject {
     }
 
     func applyGenericParcels(_ obj: [String: Any], key: String) {
+        if let dbg = obj["debug"] as? String { parcelsDebug[key] = dbg }
         let state = obj["state"] as? String ?? "loading"
         switch state {
         case "items":
@@ -316,12 +318,24 @@ extension WebViewStore: WKNavigationDelegate, WKUIDelegate {
                  decidePolicyFor navigationAction: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         if let url = navigationAction.request.url, url.scheme == "pinduoduo" {
-            var target = "https://m.pinduoduo.net" + url.path
-            if let query = url.query, !query.isEmpty { target += "?" + query }
-            if let https = URL(string: target) {
-                webView.load(URLRequest(url: https))
+            // Convert the app-link hand-off back into the web page only once
+            // the user is actually logged in. Before login the login page
+            // probes the same link on its own; converting it then would
+            // bounce between the login and package pages, so just drop it.
+            webView.configuration.websiteDataStore.httpCookieStore.getAllCookies { cookies in
+                let authed = cookies.contains {
+                    $0.domain.contains("pinduoduo")
+                        && ($0.name == "PDDAccessToken" || $0.name == "pdd_user_id")
+                }
+                if authed {
+                    var target = "https://m.pinduoduo.net" + url.path
+                    if let query = url.query, !query.isEmpty { target += "?" + query }
+                    if let https = URL(string: target) {
+                        webView.load(URLRequest(url: https))
+                    }
+                }
+                decisionHandler(.cancel)
             }
-            decisionHandler(.cancel)
             return
         }
         decisionHandler(.allow)
@@ -331,7 +345,7 @@ extension WebViewStore: WKNavigationDelegate, WKUIDelegate {
     /// login detour; steer it back to the identity-code page (throttled).
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard let key = webViews.first(where: { $0.value === webView })?.key,
-              key == "jd-0",
+              key == "jd#0",
               webView.url?.host == "trade.m.jd.com",
               Date().timeIntervalSince(lastIdentityRedirect) > 6,
               let identity = Platform.all.first(where: { $0.id == "jd" })?.pages.first
