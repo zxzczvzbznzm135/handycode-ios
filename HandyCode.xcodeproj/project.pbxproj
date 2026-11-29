@@ -15,6 +15,8 @@
 		A00000000000000000000016 /* pdd-same-origin.js in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000006 /* pdd-same-origin.js */; };
 		A00000000000000000000020 /* hc-extract-jd.js in Resources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000000A /* hc-extract-jd.js */; };
 		A00000000000000000000021 /* hc-extract-pdd.js in Resources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000000B /* hc-extract-pdd.js */; };
+		A00000000000000000000022 /* jd-orders.js in Resources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000000C /* jd-orders.js */; };
+		A00000000000000000000023 /* hc-extract-parcels.js in Resources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000000D /* hc-extract-parcels.js */; };
 		A00000000000000000000017 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000007 /* LaunchScreen.storyboard */; };
 /* End PBXBuildFile section */
 
@@ -27,6 +29,8 @@
 		A00000000000000000000006 /* pdd-same-origin.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "pdd-same-origin.js"; sourceTree = "<group>"; };
 		A0000000000000000000000A /* hc-extract-jd.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "hc-extract-jd.js"; sourceTree = "<group>"; };
 		A0000000000000000000000B /* hc-extract-pdd.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "hc-extract-pdd.js"; sourceTree = "<group>"; };
+		A0000000000000000000000C /* jd-orders.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "jd-orders.js"; sourceTree = "<group>"; };
+		A0000000000000000000000D /* hc-extract-parcels.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "hc-extract-parcels.js"; sourceTree = "<group>"; };
 		A00000000000000000000007 /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
 		666666666666666666666666 /* HandyCode.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HandyCode.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -69,6 +73,8 @@
 				A00000000000000000000006 /* pdd-same-origin.js */,
 				A0000000000000000000000A /* hc-extract-jd.js */,
 				A0000000000000000000000B /* hc-extract-pdd.js */,
+				A0000000000000000000000C /* jd-orders.js */,
+				A0000000000000000000000D /* hc-extract-parcels.js */,
 				A00000000000000000000007 /* LaunchScreen.storyboard */,
 			);
 			path = HandyCode;
@@ -137,6 +143,8 @@
 				A00000000000000000000016 /* pdd-same-origin.js in Resources */,
 				A00000000000000000000020 /* hc-extract-jd.js in Resources */,
 				A00000000000000000000021 /* hc-extract-pdd.js in Resources */,
+				A00000000000000000000022 /* jd-orders.js in Resources */,
+				A00000000000000000000023 /* hc-extract-parcels.js in Resources */,
 				A00000000000000000000017 /* LaunchScreen.storyboard in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
