@@ -3,6 +3,11 @@ import SwiftUI
 struct PlatformPage {
     let title: String
     let url: URL
+    /// Relative height share when several cards share one platform page.
+    var weight: Double = 1
+    /// Inject the original app's jd-identity.js presentation script (JD identity page only):
+    /// the official page renders its code sideways; the script re-presents it upright.
+    var injectJdIdentity: Bool = false
 }
 
 struct Platform: Identifiable {
@@ -19,18 +24,8 @@ struct Platform: Identifiable {
     let injectPddSameOrigin: Bool
 
     static let all: [Platform] = [
-        Platform(
-            id: "cainiao",
-            name: "菜鸟",
-            systemImage: "shippingbox",
-            accent: Color(red: 0.05, green: 0.45, blue: 0.95),
-            pages: [
-                PlatformPage(title: "身份码", url: URL(string: "https://page.cainiao.com/cn-app-web/identity-code/index.html#/")!)
-            ],
-            // Cainiao shares the Taobao session; logout is handled on the Taobao tab, as in the Android app.
-            logoutDomains: [],
-            injectPddSameOrigin: false
-        ),
+        // Cainiao and Taobao share one account system, so they live in a single tab:
+        // Taobao identity code, Cainiao identity code, then pending packages.
         Platform(
             id: "taobao",
             name: "淘宝",
@@ -38,7 +33,8 @@ struct Platform: Identifiable {
             accent: Color(red: 1.0, green: 0.42, blue: 0.0),
             pages: [
                 PlatformPage(title: "身份码", url: URL(string: "https://pages-fast.m.taobao.com/wow/z/uniapp/1011717/last-mile-fe/end-collect-platform/identity-code")!),
-                PlatformPage(title: "待取包裹", url: URL(string: "https://pages-fast.m.taobao.com/wow/z/uniapp/1100333/last-mile-fe/m-end-school-tab/home")!)
+                PlatformPage(title: "菜鸟身份码", url: URL(string: "https://page.cainiao.com/cn-app-web/identity-code/index.html#/")!),
+                PlatformPage(title: "待取包裹", url: URL(string: "https://pages-fast.m.taobao.com/wow/z/uniapp/1100333/last-mile-fe/m-end-school-tab/home")!, weight: 1.5)
             ],
             logoutDomains: ["taobao.com", "tmall.com", "cainiao.com", "alipay.com"],
             injectPddSameOrigin: false
@@ -60,8 +56,8 @@ struct Platform: Identifiable {
             systemImage: "box.truck",
             accent: Color(red: 0.85, green: 0.10, blue: 0.15),
             pages: [
-                PlatformPage(title: "身份码", url: URL(string: "https://convenient-h5.jd.com/identityCode?channel=xueshengjirukou")!),
-                PlatformPage(title: "订单取件码", url: URL(string: "https://trade.m.jd.com/order/orderlist_jdm.shtml")!)
+                PlatformPage(title: "身份码", url: URL(string: "https://convenient-h5.jd.com/identityCode?channel=xueshengjirukou")!, injectJdIdentity: true),
+                PlatformPage(title: "订单取件码", url: URL(string: "https://trade.m.jd.com/order/orderlist_jdm.shtml")!, weight: 1.5)
             ],
             logoutDomains: ["jd.com"],
             injectPddSameOrigin: false
