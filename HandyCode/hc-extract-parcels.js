@@ -1,10 +1,6 @@
 ;(function () {
   'use strict';
   if (window.__hcParcelsScript) return;
-  var host = location.hostname, path = location.pathname;
-  var isTaobao = host === 'pages-fast.m.taobao.com' && path.indexOf('m-end-school-tab') >= 0;
-  var isPdd = /pinduoduo\.(net|com)$/.test(host) && path === '/mdkd/package';
-  if (!isTaobao && !isPdd) return;
   window.__hcParcelsScript = true;
 
   var SHELF = /(?<![\d-])\d{1,2}-\d{1,2}-\d{3,6}(?![\d-])/;
@@ -17,45 +13,54 @@
     return m ? m[0] : '';
   }
 
+  function relevant() {
+    if (/pinduoduo\.(net|com)$/.test(location.hostname) && location.pathname === '/mdkd/package') return true;
+    var t = document.body ? (document.body.innerText || '') : '';
+    return t.indexOf('待取件') >= 0 || t.indexOf('取件码') >= 0 || t.indexOf('待取包裹') >= 0;
+  }
+
+  function report(obj) {
+    window.__hcParcels = obj;
+    try { if (window.top !== window) window.top.__hcParcels = obj; } catch (e) {}
+    try {
+      if (window.webkit && webkit.messageHandlers && webkit.messageHandlers.hcParcels) {
+        webkit.messageHandlers.hcParcels.postMessage(JSON.stringify(obj));
+      }
+    } catch (e) {}
+  }
+
   function tick() {
     try {
-      var bodyText = document.body ? (document.body.innerText || '') : '';
-      if (path.indexOf('login') >= 0 || bodyText.indexOf('您需要登录才能继续访问') >= 0
+      if (!document.body || !relevant()) return;
+      var bodyText = document.body.innerText || '';
+      if (location.pathname.indexOf('login') >= 0 || bodyText.indexOf('您需要登录才能继续访问') >= 0
           || bodyText.indexOf('本机号码一键登录') >= 0) {
-        window.__hcParcels = { state: 'login', items: [] };
+        report({ state: 'login', items: [] });
         return;
       }
-      var items = [], seen = {};
-      var nodes = document.querySelectorAll('div,span,p,li,section');
-      for (var i = 0; i < nodes.length && items.length < 20; i++) {
+      // Collect candidate blocks: shortest elements whose text contains a code.
+      var found = {}; // code -> {code, title, detail, len}
+      var nodes = document.querySelectorAll('div,span,p,li,section,article');
+      for (var i = 0; i < nodes.length; i++) {
         var el = nodes[i];
-        var own = el.textContent || '';
-        if (own.length > 42) continue;
-        var code = codeOf(own);
-        if (!code || seen[code]) continue;
-        // Only leaf-ish elements: no child element may contain the same code.
-        var nested = false;
-        for (var j = 0; j < el.children.length; j++) {
-          if ((el.children[j].textContent || '').indexOf(code) >= 0) { nested = true; break; }
-        }
-        if (nested) continue;
-        seen[code] = true;
-        var block = el, detail = '';
-        for (var up = 0; up < 6 && block; up++) {
-          block = block.parentElement;
-          if (!block) break;
-          var t = (block.innerText || '').replace(/\s+/g, ' ').trim();
-          if (t.length >= 40) { detail = t.slice(0, 160); break; }
-        }
-        var stationM = detail.match(/[^\s，,。：:]{2,24}(?:驿站|自提点|代收点|快递柜|丰巢)/);
-        items.push({ code: code, title: stationM ? stationM[0] : '', detail: detail });
+        var t = (el.textContent || '').replace(/\s+/g, ' ').trim();
+        if (!t || t.length > 300) continue;
+        var code = codeOf(t);
+        if (!code) continue;
+        var prev = found[code];
+        if (prev && prev.len <= t.length) continue;
+        var stationM = t.match(/[^\s，,。：:]{2,24}(?:驿站|自提点|代收点|快递柜|丰巢)/);
+        found[code] = { code: code, title: stationM ? stationM[0] : '', detail: t.slice(0, 160), len: t.length };
       }
+      var items = Object.keys(found).map(function (k) {
+        return { code: found[k].code, title: found[k].title, detail: found[k].detail };
+      }).slice(0, 20);
       if (items.length) {
-        window.__hcParcels = { state: 'items', items: items };
+        report({ state: 'items', items: items });
       } else if (/暂无待取|暂无包裹|没有待取件|待取件\s*0(?!\d)/.test(bodyText)) {
-        window.__hcParcels = { state: 'empty', items: [] };
+        report({ state: 'empty', items: [] });
       } else {
-        window.__hcParcels = { state: 'loading', items: [] };
+        report({ state: 'loading', items: [] });
       }
     } catch (e) {}
   }
