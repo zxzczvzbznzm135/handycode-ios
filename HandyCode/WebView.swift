@@ -3,14 +3,22 @@ import WebKit
 
 /// Owns one persistent WKWebView per platform section (card), so every card on a
 /// platform page stays alive and keeps its login session while switching tabs.
-final class WebViewStore: ObservableObject {
+/// Also serves as the web views' navigation/UI delegate: login flows that try to
+/// open a step in a new window are loaded in place instead of being dropped.
+final class WebViewStore: NSObject, ObservableObject {
     private var webViews: [String: WKWebView] = [:]
     private var loadedURLs: [String: URL] = [:]
-    private let navigationDelegate = NavigationDelegate()
+    private var jdWebViewIDs: Set<ObjectIdentifier> = []
+    private var jdTimers: [String: Timer] = [:]
 
     private func key(platform: Platform, pageIndex: Int) -> String {
         "\(platform.id)#\(pageIndex)"
     }
+
+    private lazy var jdIdentityScript: String? = {
+        guard let url = Bundle.main.url(forResource: "jd-identity", withExtension: "js") else { return nil }
+        return try? String(contentsOf: url, encoding: .utf8)
+    }()
 
     func webView(for platform: Platform, pageIndex: Int) -> WKWebView {
         let key = key(platform: platform, pageIndex: pageIndex)
@@ -20,6 +28,8 @@ final class WebViewStore: ObservableObject {
         // The default store persists cookies and local storage across launches, like the Android WebView data directory.
         config.websiteDataStore = .default()
         config.allowsInlineMediaPlayback = true
+        // Login pages open verification steps via window.open; let those reach the UI delegate.
+        config.preferences.javaScriptCanOpenWindowsAutomatically = true
 
         if platform.injectPddSameOrigin,
            let scriptURL = Bundle.main.url(forResource: "pdd-same-origin", withExtension: "js"),
@@ -31,10 +41,34 @@ final class WebViewStore: ObservableObject {
         }
 
         let webView = WKWebView(frame: .zero, configuration: config)
-        webView.navigationDelegate = navigationDelegate
+        webView.navigationDelegate = self
+        webView.uiDelegate = self
         webView.allowsBackForwardNavigationGestures = true
         webViews[key] = webView
+
+        if platform.pages[pageIndex].injectJdIdentity {
+            jdWebViewIDs.insert(ObjectIdentifier(webView))
+            startJdPolling(key: key, webView: webView)
+        }
         return webView
+    }
+
+    /// The official JD identity page renders its code sideways. The original app's
+    /// jd-identity.js re-presents it upright, but only refreshes when snapshot() is
+    /// called, so poll it — and re-inject if the page reloaded without it.
+    private func startJdPolling(key: String, webView: WKWebView) {
+        guard jdTimers[key] == nil, let script = jdIdentityScript else { return }
+        let timer = Timer.scheduledTimer(withTimeInterval: 1.2, repeats: true) { [weak webView] _ in
+            guard let webView else { return }
+            webView.evaluateJavaScript("window.HandyJdIdentity ? 'yes' : 'no'") { result, _ in
+                if (result as? String) == "yes" {
+                    webView.evaluateJavaScript("window.HandyJdIdentity.snapshot()")
+                } else if webView.url?.host == "convenient-h5.jd.com", webView.url?.path == "/identityCode" {
+                    webView.evaluateJavaScript(script)
+                }
+            }
+        }
+        jdTimers[key] = timer
     }
 
     func loadIfNeeded(_ webView: WKWebView, key: String, url: URL) {
@@ -77,7 +111,7 @@ final class WebViewStore: ObservableObject {
     }
 }
 
-final class NavigationDelegate: NSObject, WKNavigationDelegate {
+extension WebViewStore: WKNavigationDelegate {
     func webView(_ webView: WKWebView,
                  decidePolicyFor navigationAction: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
@@ -93,6 +127,21 @@ final class NavigationDelegate: NSObject, WKNavigationDelegate {
             return
         }
         decisionHandler(.allow)
+    }
+}
+
+extension WebViewStore: WKUIDelegate {
+    /// A link or script that asks for a new window (target=_blank / window.open) would
+    /// silently go nowhere without this; load it in the same web view instead.
+    /// Taobao's SMS login depends on this to advance past the verification step.
+    func webView(_ webView: WKWebView,
+                 createWebViewWith configuration: WKWebViewConfiguration,
+                 for navigationAction: WKNavigationAction,
+                 windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if navigationAction.targetFrame == nil {
+            webView.load(navigationAction.request)
+        }
+        return nil
     }
 }
 
