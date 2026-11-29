@@ -14,6 +14,7 @@
 		A00000000000000000000015 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000005 /* Assets.xcassets */; };
 		A00000000000000000000016 /* pdd-same-origin.js in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000006 /* pdd-same-origin.js */; };
 		A00000000000000000000017 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000007 /* LaunchScreen.storyboard */; };
+		A00000000000000000000019 /* jd-identity.js in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000008 /* jd-identity.js */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -24,6 +25,7 @@
 		A00000000000000000000005 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		A00000000000000000000006 /* pdd-same-origin.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "pdd-same-origin.js"; sourceTree = "<group>"; };
 		A00000000000000000000007 /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
+		A00000000000000000000008 /* jd-identity.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "jd-identity.js"; sourceTree = "<group>"; };
 		666666666666666666666666 /* HandyCode.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HandyCode.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -64,6 +66,7 @@
 				A00000000000000000000005 /* Assets.xcassets */,
 				A00000000000000000000006 /* pdd-same-origin.js */,
 				A00000000000000000000007 /* LaunchScreen.storyboard */,
+				A00000000000000000000008 /* jd-identity.js */,
 			);
 			path = HandyCode;
 			sourceTree = "<group>";
@@ -130,6 +133,7 @@
 				A00000000000000000000015 /* Assets.xcassets in Resources */,
 				A00000000000000000000016 /* pdd-same-origin.js in Resources */,
 				A00000000000000000000017 /* LaunchScreen.storyboard in Resources */,
+				A00000000000000000000019 /* jd-identity.js in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
