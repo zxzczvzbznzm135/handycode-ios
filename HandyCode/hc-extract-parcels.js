@@ -59,7 +59,12 @@
     var head = text.slice(0, 200);
     if (head.indexOf('{') < 0 && head.indexOf('[') < 0) return;
     var data;
-    try { data = JSON.parse(text); } catch (e) { return; }
+    try { data = JSON.parse(text); } catch (e) {
+      // JSONP (MTOP): unwrap callback({...}) by slicing to the outer braces.
+      var a = text.indexOf('{'), b = text.lastIndexOf('}');
+      if (a < 0 || b <= a) return;
+      try { data = JSON.parse(text.slice(a, b + 1)); } catch (e2) { return; }
+    }
     nodeBudget = 20000;
     walk(data, null, 0);
   }
@@ -144,6 +149,34 @@
     }
     return found;
   }
+
+  // MTOP-style data often arrives as JSONP <script> loads, invisible to the
+  // XHR/fetch hooks. Watch for those scripts and re-fetch their payload.
+  function watchScript(node) {
+    if (!node || node.tagName !== 'SCRIPT') return;
+    var src = node.src || '';
+    if (!/mtop|h5api|jsonp/i.test(src)) return;
+    notePath(src);
+    node.addEventListener('load', function () {
+      try {
+        origFetch(src, { credentials: 'include' })
+          .then(function (r) { return r.text(); })
+          .then(scanText)
+          .catch(function () {});
+      } catch (e) {}
+    });
+  }
+  try {
+    new MutationObserver(function (recs) {
+      recs.forEach(function (r) {
+        if (!r.addedNodes) return;
+        r.addedNodes.forEach(function (n) {
+          watchScript(n);
+          if (n && n.querySelectorAll) n.querySelectorAll('script').forEach(watchScript);
+        });
+      });
+    }).observe(document.documentElement || document, { childList: true, subtree: true });
+  } catch (e) {}
 
   function tick() {
     try {
