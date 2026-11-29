@@ -60,7 +60,7 @@ private struct PlatformPageView: View {
                 header
                     .frame(height: headerHeight)
                 ForEach(platform.pages.indices, id: \.self) { pageIndex in
-                    sectionCard(pageIndex: pageIndex)
+                    SectionCardView(platform: platform, pageIndex: pageIndex, store: store)
                         .frame(height: available * platform.pages[pageIndex].weight / totalWeight)
                 }
             }
@@ -102,9 +102,20 @@ private struct PlatformPageView: View {
         }
     }
 
-    private func sectionCard(pageIndex: Int) -> some View {
-        let page = platform.pages[pageIndex]
-        return VStack(spacing: 0) {
+}
+
+private struct SectionCardView: View {
+    let platform: Platform
+    let pageIndex: Int
+    @ObservedObject var store: WebViewStore
+    @State private var showPage = false
+
+    private var page: PlatformPage { platform.pages[pageIndex] }
+    private var cardKey: String { "\(platform.id)#\(pageIndex)" }
+    private var code: ExtractedCode? { store.codes[cardKey] ?? nil }
+
+    var body: some View {
+        VStack(spacing: 0) {
             HStack {
                 Text(page.title)
                     .font(.headline)
@@ -123,11 +134,81 @@ private struct PlatformPageView: View {
             .padding(.horizontal, 16)
             .padding(.top, 10)
             .padding(.bottom, 8)
-            WebView(platform: platform, pageIndex: pageIndex, store: store)
-                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .padding(.horizontal, 10)
-                .padding(.bottom, 10)
+            ZStack {
+                WebView(platform: platform, pageIndex: pageIndex, store: store)
+                if let code, !showPage {
+                    NativeCodePanel(code: code) { showPage = true }
+                        .transition(.opacity)
+                }
+                if showPage, code != nil {
+                    VStack {
+                        Spacer()
+                        HStack {
+                            Spacer()
+                            Button("看条码") { showPage = false }
+                                .font(.caption.weight(.semibold))
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 7)
+                                .glassEffect(.regular.interactive(), in: Capsule())
+                                .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(8)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .padding(.horizontal, 10)
+            .padding(.bottom, 10)
         }
         .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .onChange(of: code?.sig) { _, _ in showPage = false }
+    }
+}
+
+/// The natively re-drawn barcode: white panel like the original app's cards,
+/// phone number on top, barcode in the middle, code string and update note below.
+private struct NativeCodePanel: View {
+    let code: ExtractedCode
+    let onShowPage: () -> Void
+
+    var body: some View {
+        VStack(spacing: 8) {
+            if !code.phone.isEmpty {
+                Text(code.phone)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(Color.black.opacity(0.55))
+            }
+            if let image = code.image {
+                Image(uiImage: image)
+                    .resizable()
+                    .interpolation(.none)
+                    .scaledToFit()
+                    .padding(.horizontal, 4)
+            } else {
+                ProgressView()
+                    .frame(maxHeight: 60)
+            }
+            if !code.code.isEmpty {
+                Text(code.code)
+                    .font(.system(.footnote, design: .monospaced))
+                    .foregroundStyle(Color.black.opacity(0.85))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.55)
+            }
+            HStack(alignment: .center) {
+                Text(code.note)
+                    .font(.caption2)
+                    .foregroundStyle(Color.black.opacity(0.45))
+                Spacer()
+                Button("原页", action: onShowPage)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(Color.blue)
+                    .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.white)
     }
 }
