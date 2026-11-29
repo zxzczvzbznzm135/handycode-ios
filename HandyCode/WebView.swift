@@ -1,14 +1,20 @@
 import SwiftUI
 import WebKit
 
-/// Owns one persistent WKWebView per platform so switching tabs never loses a page or its login session.
+/// Owns one persistent WKWebView per platform section (card), so every card on a
+/// platform page stays alive and keeps its login session while switching tabs.
 final class WebViewStore: ObservableObject {
     private var webViews: [String: WKWebView] = [:]
     private var loadedURLs: [String: URL] = [:]
     private let navigationDelegate = NavigationDelegate()
 
-    func webView(for platform: Platform) -> WKWebView {
-        if let existing = webViews[platform.id] { return existing }
+    private func key(platform: Platform, pageIndex: Int) -> String {
+        "\(platform.id)#\(pageIndex)"
+    }
+
+    func webView(for platform: Platform, pageIndex: Int) -> WKWebView {
+        let key = key(platform: platform, pageIndex: pageIndex)
+        if let existing = webViews[key] { return existing }
 
         let config = WKWebViewConfiguration()
         // The default store persists cookies and local storage across launches, like the Android WebView data directory.
@@ -27,17 +33,21 @@ final class WebViewStore: ObservableObject {
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = navigationDelegate
         webView.allowsBackForwardNavigationGestures = true
-        webViews[platform.id] = webView
+        webViews[key] = webView
         return webView
     }
 
-    func loadIfNeeded(_ webView: WKWebView, platformID: String, url: URL) {
-        guard loadedURLs[platformID] != url else { return }
-        loadedURLs[platformID] = url
+    func loadIfNeeded(_ webView: WKWebView, key: String, url: URL) {
+        guard loadedURLs[key] != url else { return }
+        loadedURLs[key] = url
         webView.load(URLRequest(url: url))
     }
 
-    /// Clears only this platform's cookies and website data, then returns to its entry page.
+    func reload(platform: Platform, pageIndex: Int) {
+        webView(for: platform, pageIndex: pageIndex).reload()
+    }
+
+    /// Clears only this platform's cookies and website data, then reloads its cards.
     func logout(platform: Platform) {
         let dataStore = WKWebsiteDataStore.default()
         let types = WKWebsiteDataStore.allWebsiteDataTypes()
@@ -58,9 +68,11 @@ final class WebViewStore: ObservableObject {
             }
         }
 
-        if let webView = webViews[platform.id] {
-            loadedURLs[platform.id] = nil
-            loadIfNeeded(webView, platformID: platform.id, url: platform.pages[0].url)
+        for pageIndex in platform.pages.indices {
+            let key = key(platform: platform, pageIndex: pageIndex)
+            guard let webView = webViews[key] else { continue }
+            loadedURLs[key] = nil
+            loadIfNeeded(webView, key: key, url: platform.pages[pageIndex].url)
         }
     }
 }
@@ -86,16 +98,16 @@ final class NavigationDelegate: NSObject, WKNavigationDelegate {
 
 struct WebView: UIViewRepresentable {
     let platform: Platform
-    let pageURL: URL
+    let pageIndex: Int
     @ObservedObject var store: WebViewStore
 
     func makeUIView(context: Context) -> WKWebView {
-        let webView = store.webView(for: platform)
-        store.loadIfNeeded(webView, platformID: platform.id, url: pageURL)
+        let webView = store.webView(for: platform, pageIndex: pageIndex)
+        store.loadIfNeeded(webView, key: "\(platform.id)#\(pageIndex)", url: platform.pages[pageIndex].url)
         return webView
     }
 
     func updateUIView(_ webView: WKWebView, context: Context) {
-        store.loadIfNeeded(webView, platformID: platform.id, url: pageURL)
+        store.loadIfNeeded(webView, key: "\(platform.id)#\(pageIndex)", url: platform.pages[pageIndex].url)
     }
 }
