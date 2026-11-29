@@ -36,6 +36,8 @@ final class WebViewStore: NSObject, ObservableObject {
     private var codeTimers: [ObjectIdentifier: Timer] = [:]
     private var messageProxies: [String: ParcelsMessageProxy] = [:]
     private var lastIdentityRedirect: Date = .distantPast
+    private var pddSawLogin: Set<String> = []
+    private var pddReturned: Set<String> = []
 
     /// Latest natively re-drawn code per card key ("platform#pageIndex").
     @Published var codes: [String: ExtractedCode] = [:]
@@ -70,6 +72,15 @@ final class WebViewStore: NSObject, ObservableObject {
         if platform.id == "pinduoduo", let script = Self.loadScript("pdd-same-origin") {
             config.userContentController.addUserScript(
                 WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true)
+            )
+        }
+
+        // The login page's app-launch button is rewired by the original app's
+        // script to fire the package deep link, which the policy delegate
+        // below converts back into the web page once logged in.
+        if platform.id == "pinduoduo", let script = Self.loadScript("pdd-login-client") {
+            config.userContentController.addUserScript(
+                WKUserScript(source: script, injectionTime: .atDocumentEnd, forMainFrameOnly: true)
             )
         }
 
@@ -117,6 +128,8 @@ final class WebViewStore: NSObject, ObservableObject {
 
     func reload(platform: Platform, pageIndex: Int) {
         let key = key(platform: platform, pageIndex: pageIndex)
+        pddSawLogin.remove(key)
+        pddReturned.remove(key)
         guard let webView = webViews[key] else { return }
         if webView.url == nil {
             webView.load(URLRequest(url: platform.pages[pageIndex].url))
@@ -345,8 +358,28 @@ extension WebViewStore: WKNavigationDelegate, WKUIDelegate {
     /// login detour; steer it back to the identity-code page (throttled).
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard let key = webViews.first(where: { $0.value === webView })?.key,
-              key == "jd#0",
-              webView.url?.host == "trade.m.jd.com",
+              let url = webView.url else { return }
+        // Pinduoduo: a successful SMS login lands on the H5 home page
+        // (/index.html), not back on the package page. If this card saw the
+        // login page, steer it back to its package page (the original app
+        // does exactly this).
+        if url.host == "m.pinduoduo.net" {
+            if url.path.contains("login") { pddSawLogin.insert(key) }
+            if url.path == "/index.html", pddSawLogin.contains(key),
+               !pddReturned.contains(key) {
+                pddReturned.insert(key)
+                let parts = key.split(separator: "#")
+                if let platform = Platform.all.first(where: { $0.id == "pinduoduo" }),
+                   parts.count == 2, let idx = Int(parts[1]),
+                   platform.pages.indices.contains(idx) {
+                    webView.load(URLRequest(url: platform.pages[idx].url))
+                }
+                return
+            }
+        }
+        // JD identity guard.
+        guard key == "jd#0",
+              url.host == "trade.m.jd.com",
               Date().timeIntervalSince(lastIdentityRedirect) > 6,
               let identity = Platform.all.first(where: { $0.id == "jd" })?.pages.first
         else { return }
