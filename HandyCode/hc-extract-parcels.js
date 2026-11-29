@@ -88,7 +88,7 @@
       var path = new URL(String(u), location.href).pathname;
       if (recentPaths.indexOf(path) === -1) {
         recentPaths.push(path);
-        if (recentPaths.length > 10) recentPaths.shift();
+        if (recentPaths.length > 20) recentPaths.shift();
       }
     } catch (e) {}
   }
@@ -133,7 +133,8 @@
   }
 
   function report(obj) {
-    obj.debug = 'api:' + Object.keys(apiItems).length
+    obj.debug = 'dom:' + (window.__hcDomSample || '-')
+      + '\napi:' + Object.keys(apiItems).length
       + ' scan:' + scanCount
       + '\nkeys:' + Object.keys(keyNames).slice(0, 25).join(',')
       + (recentPaths.length ? '\n' + recentPaths.map(function (x) { return x.replace('/h5/', '').replace(/\/1\.0\/$/, ''); }).join(' | ') : '')
@@ -200,6 +201,8 @@
         report({ state: 'login', items: [] });
         return;
       }
+      var dm = bodyText.match(/\d{1,2}\s*-\s*\d{1,2}\s*-\s*\d{2,6}/) || bodyText.match(/取件码[^\n]{0,30}/);
+      window.__hcDomSample = dm ? dm[0] : '';
       var merged = {};
       Object.keys(apiItems).forEach(function (k) { merged[k] = apiItems[k]; });
       var dom = domItems();
