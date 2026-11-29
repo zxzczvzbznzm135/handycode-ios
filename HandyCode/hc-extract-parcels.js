@@ -20,6 +20,7 @@
   var keyNames = {};
   var bigLen = 0;
   var bigHead = '';
+  var pkgHead = '';
 
   function summarise(obj, code) {
     var parts = [];
@@ -70,6 +71,10 @@
       var a = text.indexOf('{'), b = text.lastIndexOf('}');
       if (a < 0 || b <= a) return;
       try { data = JSON.parse(text.slice(a, b + 1)); } catch (e2) { return; }
+    }
+    if (data && typeof data === 'object' && typeof data.api === 'string'
+        && /packages/i.test(data.api) && !pkgHead) {
+      try { pkgHead = JSON.stringify(data).slice(0, 420).replace(/\s+/g, ' '); } catch (e) {}
     }
     if (text.length > bigLen) {
       bigLen = text.length;
@@ -138,7 +143,7 @@
       + ' scan:' + scanCount
       + '\nkeys:' + Object.keys(keyNames).slice(0, 25).join(',')
       + (recentPaths.length ? '\n' + recentPaths.map(function (x) { return x.replace('/h5/', '').replace(/\/1\.0\/$/, ''); }).join(' | ') : '')
-      + (bigHead ? '\nbig:' + bigHead : '');
+      + (pkgHead ? '\npkg:' + pkgHead : (bigHead ? '\nbig:' + bigHead : ''));
     window.__hcParcels = obj;
     try { if (window.top !== window) window.top.__hcParcels = obj; } catch (e) {}
     try {
@@ -212,7 +217,7 @@
       }).slice(0, 20);
       if (items.length) {
         report({ state: 'items', items: items });
-      } else if (/暂无待取|暂无包裹|没有待取件|待取件\s*0(?!\d)/.test(bodyText)) {
+      } else if (/暂无待取|暂无包裹|没有待取件|暂无[^。]{0,16}(快递|包裹)|待取件\s*0(?!\d)/.test(bodyText)) {
         report({ state: 'empty', items: [] });
       } else {
         report({ state: 'loading', items: [] });
