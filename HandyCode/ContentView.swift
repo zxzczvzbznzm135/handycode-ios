@@ -6,7 +6,7 @@ import SwiftUI
 /// Liquid Glass; the tab bar picks it up automatically.
 struct ContentView: View {
     @StateObject private var store = WebViewStore()
-    @AppStorage("selectedPlatform") private var selectedID: String = "cainiao"
+    @AppStorage("selectedPlatform") private var selectedID: String = "taobao"
     @State private var logoutTarget: Platform?
 
     var body: some View {
@@ -17,6 +17,12 @@ struct ContentView: View {
                 }
                 .tabItem { Label(platform.name, systemImage: platform.systemImage) }
                 .tag(platform.id)
+            }
+        }
+        .onAppear {
+            // A tab stored by an older version may no longer exist (e.g. the merged Cainiao tab).
+            if !Platform.all.contains(where: { $0.id == selectedID }) {
+                selectedID = Platform.all[0].id
             }
         }
         .confirmationDialog(
@@ -48,16 +54,14 @@ private struct PlatformPageView: View {
 
     var body: some View {
         GeometryReader { geo in
-            let available = geo.size.height - headerHeight - cardSpacing
+            let totalWeight = platform.pages.reduce(0) { $0 + $1.weight }
+            let available = geo.size.height - headerHeight - cardSpacing * CGFloat(platform.pages.count)
             VStack(spacing: cardSpacing) {
                 header
                     .frame(height: headerHeight)
-                if platform.pages.count > 1 {
-                    sectionCard(pageIndex: 0)
-                        .frame(height: available * 0.42)
-                    sectionCard(pageIndex: 1)
-                } else {
-                    sectionCard(pageIndex: 0)
+                ForEach(platform.pages.indices, id: \.self) { pageIndex in
+                    sectionCard(pageIndex: pageIndex)
+                        .frame(height: available * platform.pages[pageIndex].weight / totalWeight)
                 }
             }
             .padding(.horizontal, 12)
