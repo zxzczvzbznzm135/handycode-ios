@@ -43,8 +43,8 @@ private struct PlatformPageView: View {
     @ObservedObject var store: WebViewStore
     let onLogout: () -> Void
 
-    private let headerHeight: CGFloat = 44
-    private let cardSpacing: CGFloat = 14
+    private let headerHeight: CGFloat = 40
+    private let cardSpacing: CGFloat = 12
 
     var body: some View {
         GeometryReader { geo in
@@ -54,19 +54,19 @@ private struct PlatformPageView: View {
                     .frame(height: headerHeight)
                 if platform.pages.count > 1 {
                     sectionCard(pageIndex: 0)
-                        .frame(height: available * 0.44)
+                        .frame(height: available * 0.42)
                     sectionCard(pageIndex: 1)
                 } else {
                     sectionCard(pageIndex: 0)
                 }
             }
-            .padding(.horizontal, 14)
+            .padding(.horizontal, 12)
             .padding(.top, 6)
             .padding(.bottom, 10)
         }
         .background(
             LinearGradient(
-                colors: [platform.accent.opacity(0.16), Color(.systemBackground)],
+                colors: [platform.accent.opacity(0.12), Color(.systemBackground)],
                 startPoint: .top,
                 endPoint: .center
             )
@@ -77,19 +77,19 @@ private struct PlatformPageView: View {
     private var header: some View {
         HStack(spacing: 10) {
             Image(systemName: platform.systemImage)
-                .font(.system(size: 16, weight: .semibold))
+                .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(.white)
-                .frame(width: 34, height: 34)
+                .frame(width: 30, height: 30)
                 .background(platform.accent, in: Circle())
             Text(platform.name)
-                .font(.title3.weight(.bold))
+                .font(.headline)
             Spacer()
             if !platform.logoutDomains.isEmpty {
                 Button(action: onLogout) {
                     Text("退出登录")
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(.red)
-                        .padding(.horizontal, 14)
+                        .padding(.horizontal, 12)
                         .padding(.vertical, 7)
                         .glassEffect(.regular.interactive(), in: Capsule())
                 }
@@ -117,13 +117,13 @@ private struct PlatformPageView: View {
                 .accessibilityLabel("刷新\(page.title)")
             }
             .padding(.horizontal, 16)
-            .padding(.top, 12)
+            .padding(.top, 10)
             .padding(.bottom, 8)
             WebView(platform: platform, pageIndex: pageIndex, store: store)
-                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .padding(.horizontal, 10)
                 .padding(.bottom, 10)
         }
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 }
