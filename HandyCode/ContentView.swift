@@ -87,7 +87,7 @@ private struct PlatformPageView: View {
                 .background(platform.accent, in: Circle())
             Text(platform.name)
                 .font(.headline)
-            Text("b37")
+            Text("b38")
                 .font(.caption2.weight(.medium))
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 6)
