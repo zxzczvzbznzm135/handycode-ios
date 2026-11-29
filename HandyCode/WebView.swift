@@ -50,7 +50,7 @@ final class WebViewStore: NSObject, ObservableObject {
 
     private func recordNav(_ webView: WKWebView) {
         guard let key = webViews.first(where: { $0.value === webView })?.key,
-              key.hasPrefix("pinduoduo#"),
+              key.hasPrefix("pdd#"),
               let url = webView.url else { return }
         let step = url.path + (url.query.map { "?" + $0 } ?? "")
         var chain = navChains[key] ?? []
@@ -85,7 +85,7 @@ final class WebViewStore: NSObject, ObservableObject {
         // Pinduoduo's H5 talks to its API through the official same-origin
         // /proxy endpoint; the original app's script sets that up and adds
         // station-location fallbacks. (Removing it broke PDD's data flow.)
-        if platform.id == "pinduoduo", let script = Self.loadScript("pdd-same-origin") {
+        if platform.id == "pdd", let script = Self.loadScript("pdd-same-origin") {
             config.userContentController.addUserScript(
                 WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true)
             )
@@ -94,7 +94,7 @@ final class WebViewStore: NSObject, ObservableObject {
         // The login page's app-launch button is rewired by the original app's
         // script to fire the package deep link, which the policy delegate
         // below converts back into the web page once logged in.
-        if platform.id == "pinduoduo", let script = Self.loadScript("pdd-login-client") {
+        if platform.id == "pdd", let script = Self.loadScript("pdd-login-client") {
             config.userContentController.addUserScript(
                 WKUserScript(source: script, injectionTime: .atDocumentEnd, forMainFrameOnly: true)
             )
@@ -394,7 +394,7 @@ extension WebViewStore: WKNavigationDelegate, WKUIDelegate {
                !pddReturned.contains(key) {
                 pddReturned.insert(key)
                 let parts = key.split(separator: "#")
-                if let platform = Platform.all.first(where: { $0.id == "pinduoduo" }),
+                if let platform = Platform.all.first(where: { $0.id == "pdd" }),
                    parts.count == 2, let idx = Int(parts[1]),
                    platform.pages.indices.contains(idx) {
                     webView.load(URLRequest(url: platform.pages[idx].url))
