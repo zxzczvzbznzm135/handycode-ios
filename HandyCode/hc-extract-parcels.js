@@ -7,12 +7,95 @@
   var LABELED = /取件码[:：]?\s*([A-Za-z0-9][A-Za-z0-9-]{2,15})/;
 
   function codeOf(text) {
+    if (!text || typeof text !== 'string') return '';
     var m = text.match(LABELED);
     if (m) return m[1];
     m = text.match(SHELF);
     return m ? m[0] : '';
   }
 
+  // ---- results gathered from API JSON (rendering-independent) ----
+  var apiItems = {}; // code -> {code, title, detail}
+  var nodeBudget = 0;
+
+  function summarise(obj, code) {
+    var parts = [];
+    var title = '';
+    Object.keys(obj).forEach(function (k) {
+      var v = obj[k];
+      if (typeof v !== 'string') return;
+      var t = v.replace(/\s+/g, ' ').trim();
+      if (!t || t.length > 60) return;
+      if (!title && (/驿站|自提|快递柜|丰巢|代收/.test(t) || /station|site/i.test(k))) title = t;
+      if (t !== code && parts.length < 4 && t.indexOf(code) < 0) parts.push(t);
+    });
+    return { title: title, detail: parts.join(' · ').slice(0, 160) };
+  }
+
+  function walk(node, parent, depth) {
+    if (nodeBudget-- <= 0 || depth > 7 || node == null) return;
+    if (typeof node === 'string') {
+      var code = codeOf(node);
+      if (code && parent && typeof parent === 'object' && !apiItems[code]) {
+        var s = summarise(parent, code);
+        apiItems[code] = { code: code, title: s.title, detail: s.detail };
+        dirty = true;
+      }
+      return;
+    }
+    if (Array.isArray(node)) {
+      for (var i = 0; i < node.length; i++) walk(node[i], node, depth + 1);
+      return;
+    }
+    if (typeof node === 'object') {
+      var keys = Object.keys(node);
+      for (var j = 0; j < keys.length; j++) walk(node[keys[j]], node, depth + 1);
+    }
+  }
+
+  function scanText(text) {
+    if (!text || text.length < 20 || text.length > 3000000) return;
+    var head = text.slice(0, 200);
+    if (head.indexOf('{') < 0 && head.indexOf('[') < 0) return;
+    var data;
+    try { data = JSON.parse(text); } catch (e) { return; }
+    nodeBudget = 20000;
+    walk(data, null, 0);
+  }
+
+  var dirty = false;
+  try {
+    var origOpen = XMLHttpRequest.prototype.open;
+    var origSend = XMLHttpRequest.prototype.send;
+    XMLHttpRequest.prototype.open = function (method, url) {
+      this.__hcUrl = String(url || '');
+      return origOpen.apply(this, arguments);
+    };
+    XMLHttpRequest.prototype.send = function () {
+      var xhr = this;
+      xhr.addEventListener('load', function () {
+        try {
+          var t = xhr.responseType;
+          if (t === '' || t === 'text') scanText(xhr.responseText);
+          else if (t === 'json' && xhr.response) { nodeBudget = 20000; walk(xhr.response, null, 0); }
+        } catch (e) {}
+      });
+      return origSend.apply(this, arguments);
+    };
+    if (typeof window.fetch === 'function') {
+      var origFetch = window.fetch;
+      window.fetch = function () {
+        return origFetch.apply(this, arguments).then(function (res) {
+          try {
+            res.clone().text().then(scanText).catch(function () {});
+          } catch (e) {}
+          return res;
+        });
+      };
+    }
+  } catch (e) {}
+
+  // ---- DOM fallback (also detects login / empty states) ----
   function relevant() {
     if (/pinduoduo\.(net|com)$/.test(location.hostname) && location.pathname === '/mdkd/package') return true;
     var t = document.body ? (document.body.innerText || '') : '';
@@ -29,6 +112,22 @@
     } catch (e) {}
   }
 
+  function domItems() {
+    var found = {};
+    var nodes = document.querySelectorAll('div,span,p,li,section,article');
+    for (var i = 0; i < nodes.length; i++) {
+      var t = (nodes[i].textContent || '').replace(/\s+/g, ' ').trim();
+      if (!t || t.length > 300) continue;
+      var code = codeOf(t);
+      if (!code) continue;
+      var prev = found[code];
+      if (prev && prev.len <= t.length) continue;
+      var stationM = t.match(/[^\s，,。：:]{2,24}(?:驿站|自提点|代收点|快递柜|丰巢)/);
+      found[code] = { code: code, title: stationM ? stationM[0] : '', detail: t.slice(0, 160), len: t.length };
+    }
+    return found;
+  }
+
   function tick() {
     try {
       if (!document.body || !relevant()) return;
@@ -38,22 +137,12 @@
         report({ state: 'login', items: [] });
         return;
       }
-      // Collect candidate blocks: shortest elements whose text contains a code.
-      var found = {}; // code -> {code, title, detail, len}
-      var nodes = document.querySelectorAll('div,span,p,li,section,article');
-      for (var i = 0; i < nodes.length; i++) {
-        var el = nodes[i];
-        var t = (el.textContent || '').replace(/\s+/g, ' ').trim();
-        if (!t || t.length > 300) continue;
-        var code = codeOf(t);
-        if (!code) continue;
-        var prev = found[code];
-        if (prev && prev.len <= t.length) continue;
-        var stationM = t.match(/[^\s，,。：:]{2,24}(?:驿站|自提点|代收点|快递柜|丰巢)/);
-        found[code] = { code: code, title: stationM ? stationM[0] : '', detail: t.slice(0, 160), len: t.length };
-      }
-      var items = Object.keys(found).map(function (k) {
-        return { code: found[k].code, title: found[k].title, detail: found[k].detail };
+      var merged = {};
+      Object.keys(apiItems).forEach(function (k) { merged[k] = apiItems[k]; });
+      var dom = domItems();
+      Object.keys(dom).forEach(function (k) { if (!merged[k]) merged[k] = dom[k]; });
+      var items = Object.keys(merged).map(function (k) {
+        return { code: merged[k].code, title: merged[k].title, detail: merged[k].detail };
       }).slice(0, 20);
       if (items.length) {
         report({ state: 'items', items: items });
@@ -65,5 +154,9 @@
     } catch (e) {}
   }
   setInterval(tick, 1200);
-  tick();
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', tick);
+  } else {
+    tick();
+  }
 })();
