@@ -113,6 +113,11 @@ private struct SectionCardView: View {
     private var page: PlatformPage { platform.pages[pageIndex] }
     private var cardKey: String { "\(platform.id)#\(pageIndex)" }
     private var code: ExtractedCode? { store.codes[cardKey] ?? nil }
+    private var parcelsState: ParcelsState? { store.parcels[cardKey] ?? nil }
+    private var hasNative: Bool { code != nil || parcelsState != nil }
+    private var nativeSig: String {
+        (code?.sig ?? "") + "|" + (parcelsState.map { "\($0.items.count)-\($0.items.first?.code ?? "")" } ?? "")
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -140,12 +145,16 @@ private struct SectionCardView: View {
                     NativeCodePanel(code: code) { showPage = true }
                         .transition(.opacity)
                 }
-                if showPage, code != nil {
+                if let parcelsState, !showPage {
+                    ParcelListPanel(state: parcelsState) { showPage = true }
+                        .transition(.opacity)
+                }
+                if showPage, hasNative {
                     VStack {
                         Spacer()
                         HStack {
                             Spacer()
-                            Button("看条码") { showPage = false }
+                            Button(code != nil ? "看条码" : "看取件码") { showPage = false }
                                 .font(.caption.weight(.semibold))
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 7)
@@ -161,7 +170,7 @@ private struct SectionCardView: View {
             .padding(.bottom, 10)
         }
         .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .onChange(of: code?.sig) { _, _ in showPage = false }
+        .onChange(of: nativeSig) { _, _ in showPage = false }
     }
 }
 
@@ -208,6 +217,74 @@ private struct NativeCodePanel: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.white)
+    }
+}
+
+/// The natively re-drawn pending-parcels list: pickup codes only,
+/// none of the official page's banners, promos or extra navigation.
+private struct ParcelListPanel: View {
+    let state: ParcelsState
+    let onShowPage: () -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text(state.items.isEmpty ? "暂无待取包裹" : "待取件 \(state.items.count) 个")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(Color.black.opacity(0.5))
+                Spacer()
+                Button("原页", action: onShowPage)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(Color.blue)
+                    .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 14)
+            .padding(.top, 10)
+            .padding(.bottom, 4)
+            if state.items.isEmpty {
+                Spacer()
+                Image(systemName: "shippingbox")
+                    .font(.system(size: 30))
+                    .foregroundStyle(Color.black.opacity(0.25))
+                Text("包裹到了这里会显示取件码")
+                    .font(.caption)
+                    .foregroundStyle(Color.black.opacity(0.4))
+                    .padding(.top, 8)
+                Spacer()
+            } else {
+                ScrollView {
+                    VStack(spacing: 0) {
+                        ForEach(state.items) { item in
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(item.code)
+                                    .font(.system(.title3, design: .monospaced).weight(.bold))
+                                    .foregroundStyle(Color.black.opacity(0.9))
+                                if !item.title.isEmpty {
+                                    Text(item.title)
+                                        .font(.caption.weight(.medium))
+                                        .foregroundStyle(Color.black.opacity(0.6))
+                                        .lineLimit(1)
+                                }
+                                if !item.detail.isEmpty {
+                                    Text(item.detail)
+                                        .font(.caption2)
+                                        .foregroundStyle(Color.black.opacity(0.45))
+                                        .lineLimit(2)
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 9)
+                            if item.id != state.items.last?.id {
+                                Divider().padding(.leading, 14)
+                            }
+                        }
+                    }
+                }
+            }
+        }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.white)
     }
