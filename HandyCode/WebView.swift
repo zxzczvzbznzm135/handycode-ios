@@ -45,6 +45,17 @@ final class WebViewStore: NSObject, ObservableObject {
     /// Latest native pending-parcels state per card key.
     @Published var parcels: [String: ParcelsState] = [:]
     @Published var parcelsDebug: [String: String] = [:]
+
+    private static func loadScript(_ name: String) -> String? {
+        guard let url = Bundle.main.url(forResource: name, withExtension: "js"),
+              let source = try? String(contentsOf: url, encoding: .utf8) else { return nil }
+        return source
+    }
+
+    private func key(platform: Platform, pageIndex: Int) -> String {
+        "\(platform.id)#\(pageIndex)"
+    }
+
     func webView(for platform: Platform, pageIndex: Int) -> WKWebView {
         let key = key(platform: platform, pageIndex: pageIndex)
         if let existing = webViews[key] { return existing }
