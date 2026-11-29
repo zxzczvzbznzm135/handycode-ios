@@ -308,6 +308,25 @@ extension WebViewStore: WKNavigationDelegate, WKUIDelegate {
         return nil
     }
 
+    /// After a web login, Pinduoduo tries to hand off to its app through a
+    /// pinduoduo:// link (…/mdkd/package?tab=ID_CODE). A bare web view drops
+    /// that navigation and the flow falls back to the login page; the Android
+    /// original intercepts the link and loads the HTTPS page instead.
+    func webView(_ webView: WKWebView,
+                 decidePolicyFor navigationAction: WKNavigationAction,
+                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        if let url = navigationAction.request.url, url.scheme == "pinduoduo" {
+            var target = "https://m.pinduoduo.net" + url.path
+            if let query = url.query, !query.isEmpty { target += "?" + query }
+            if let https = URL(string: target) {
+                webView.load(URLRequest(url: https))
+            }
+            decisionHandler(.cancel)
+            return
+        }
+        decisionHandler(.allow)
+    }
+
     /// The JD identity card sometimes ends up on the order-list host after a
     /// login detour; steer it back to the identity-code page (throttled).
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
@@ -315,10 +334,10 @@ extension WebViewStore: WKNavigationDelegate, WKUIDelegate {
               key == "jd-0",
               webView.url?.host == "trade.m.jd.com",
               Date().timeIntervalSince(lastIdentityRedirect) > 6,
-              let identity = Platform.all.first(where: { $0.id == "jd" })?.pages.first,
-              let url = URL(string: identity.url) else { return }
+              let identity = Platform.all.first(where: { $0.id == "jd" })?.pages.first
+        else { return }
         lastIdentityRedirect = Date()
-        webView.load(URLRequest(url: url))
+        webView.load(URLRequest(url: identity.url))
     }
 }
 
