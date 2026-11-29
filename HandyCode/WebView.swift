@@ -35,6 +35,7 @@ final class WebViewStore: NSObject, ObservableObject {
     private var webViews: [String: WKWebView] = [:]
     private var codeTimers: [ObjectIdentifier: Timer] = [:]
     private var messageProxies: [String: ParcelsMessageProxy] = [:]
+    private var lastIdentityRedirect: Date = .distantPast
 
     /// Latest natively re-drawn code per card key ("platform#pageIndex").
     @Published var codes: [String: ExtractedCode] = [:]
@@ -92,7 +93,7 @@ final class WebViewStore: NSObject, ObservableObject {
             messageProxies[key] = proxy
             config.userContentController.add(proxy, name: "hcParcels")
             config.userContentController.addUserScript(
-                WKUserScript(source: script, injectionTime: .atDocumentEnd, forMainFrameOnly: false)
+                WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: false)
             )
         }
 
@@ -305,6 +306,19 @@ extension WebViewStore: WKNavigationDelegate, WKUIDelegate {
             webView.load(URLRequest(url: url))
         }
         return nil
+    }
+
+    /// The JD identity card sometimes ends up on the order-list host after a
+    /// login detour; steer it back to the identity-code page (throttled).
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        guard let key = webViews.first(where: { $0.value === webView })?.key,
+              key == "jd-0",
+              webView.url?.host == "trade.m.jd.com",
+              Date().timeIntervalSince(lastIdentityRedirect) > 6,
+              let identity = Platform.all.first(where: { $0.id == "jd" })?.pages.first,
+              let url = URL(string: identity.url) else { return }
+        lastIdentityRedirect = Date()
+        webView.load(URLRequest(url: url))
     }
 }
 
