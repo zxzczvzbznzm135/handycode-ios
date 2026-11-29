@@ -21,6 +21,8 @@
   var bigLen = 0;
   var bigHead = '';
   var pkgHead = '';
+  var pkgBest = -1;
+  var pkgZeroAt = 0;
 
   function summarise(obj, code) {
     var parts = [];
@@ -73,12 +75,23 @@
       try { data = JSON.parse(text.slice(a, b + 1)); } catch (e2) { return; }
     }
     if (data && typeof data === 'object' && typeof data.api === 'string'
-        && /packages/i.test(data.api) && !pkgHead) {
-      try {
-        var str = JSON.stringify(data);
-        var gi = str.indexOf('stationPkgGroup');
-        pkgHead = str.slice(gi >= 0 ? gi : 0, (gi >= 0 ? gi : 0) + 520).replace(/\s+/g, ' ');
-      } catch (e) {}
+        && /packages/i.test(data.api)) {
+      // Sum the tab counts (tabKey/count pairs) of the packages payload.
+      var total = 0, budget = 4000;
+      (function countWalk(o, d) {
+        if (!o || typeof o !== 'object' || d > 8 || budget-- <= 0) return;
+        if (typeof o.tabKey === 'string' && typeof o.count === 'number') total += o.count;
+        Object.keys(o).forEach(function (k) { countWalk(o[k], d + 1); });
+      })(data, 0);
+      if (total > 0) { pkgZeroAt = 0; } else if (!pkgZeroAt) { pkgZeroAt = Date.now(); }
+      if (total >= pkgBest) {
+        pkgBest = total;
+        try {
+          var str = JSON.stringify(data);
+          var gi = str.indexOf('stationPkgGroup');
+          pkgHead = str.slice(gi >= 0 ? gi : 0, (gi >= 0 ? gi : 0) + 700).replace(/\s+/g, ' ');
+        } catch (e) {}
+      }
     }
     if (text.length > bigLen) {
       bigLen = text.length;
@@ -221,7 +234,11 @@
       }).slice(0, 20);
       if (items.length) {
         report({ state: 'items', items: items });
-      } else if (/暂无待取|暂无包裹|没有待取件|暂无[^。]{0,16}(快递|包裹)|待取件\s*0(?!\d)/.test(bodyText)) {
+      } else if (/暂无待取|暂无包裹|没有待取件|暂无[^。]{0,16}(快递|包裹)|待取件\s*0(?!\d)/.test(bodyText)
+          || (pkgZeroAt && Date.now() - pkgZeroAt > 2500
+              && !/待取件\s*[1-9]|待取\s*[1-9]\s*件/.test(bodyText))) {
+        // The packages API says every group is empty (and the page shows no
+        // pending badge): report the native empty state.
         report({ state: 'empty', items: [] });
       } else {
         report({ state: 'loading', items: [] });
