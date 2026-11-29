@@ -1,162 +1,195 @@
 import SwiftUI
 import WebKit
 
-/// Owns one persistent WKWebView per platform section (card), so every card on a
-/// platform page stays alive and keeps its login session while switching tabs.
-/// Also serves as the web views' navigation/UI delegate: login flows that try to
-/// open a step in a new window are loaded in place instead of being dropped.
+/// A barcode recognised on an official page and re-drawn natively by the app,
+/// so the card UI stays consistent and the code is always upright.
+struct ExtractedCode {
+    var image: UIImage?
+    var code: String = ""
+    var phone: String = ""
+    var note: String = ""
+    var sig: String = ""
+}
+
+/// Owns one persistent WKWebView per (platform, page) so logins and page state
+/// survive tab switches. Web data lives in the default (persistent) store,
+/// so platform logins also survive app restarts.
 final class WebViewStore: NSObject, ObservableObject {
+    static let shared = WebViewStore()
+
     private var webViews: [String: WKWebView] = [:]
-    private var loadedURLs: [String: URL] = [:]
-    private var jdWebViewIDs: Set<ObjectIdentifier> = []
-    private var jdTimers: [String: Timer] = [:]
+    private var codeTimers: [ObjectIdentifier: Timer] = [:]
+
+    /// Latest natively re-drawn code per card key ("platform#pageIndex").
+    @Published var codes: [String: ExtractedCode] = [:]
+
+    private static func loadScript(_ name: String) -> String? {
+        guard let url = Bundle.main.url(forResource: name, withExtension: "js"),
+              let source = try? String(contentsOf: url, encoding: .utf8) else { return nil }
+        return source
+    }
 
     private func key(platform: Platform, pageIndex: Int) -> String {
         "\(platform.id)#\(pageIndex)"
     }
-
-    private lazy var jdIdentityScript: String? = {
-        guard let url = Bundle.main.url(forResource: "jd-identity", withExtension: "js") else { return nil }
-        return try? String(contentsOf: url, encoding: .utf8)
-    }()
 
     func webView(for platform: Platform, pageIndex: Int) -> WKWebView {
         let key = key(platform: platform, pageIndex: pageIndex)
         if let existing = webViews[key] { return existing }
 
         let config = WKWebViewConfiguration()
-        // The default store persists cookies and local storage across launches, like the Android WebView data directory.
         config.websiteDataStore = .default()
-        config.allowsInlineMediaPlayback = true
-        // Login pages open verification steps via window.open; let those reach the UI delegate.
+        // Taobao's SMS login continues in a popup window; allow JS to open windows
+        // (they are loaded in the same web view via the UI delegate below).
         config.preferences.javaScriptCanOpenWindowsAutomatically = true
 
-        if platform.injectPddSameOrigin,
-           let scriptURL = Bundle.main.url(forResource: "pdd-same-origin", withExtension: "js"),
-           let source = try? String(contentsOf: scriptURL, encoding: .utf8) {
-            // Same script as the Android build: rewrites api.pinduoduo.com calls to the official
-            // same-origin /proxy/api route before the page's own bundle runs, so web login sticks.
-            let script = WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true)
-            config.userContentController.addUserScript(script)
+        // Pinduoduo serves a desktop page to iPad-class web views; the original
+        // Android app's trick was to present a phone-sized same-origin wrapper.
+        // Here the platform-specific script is injected into the real page instead.
+        if platform.id == "pinduoduo", let script = Self.loadScript("pdd-same-origin") {
+            config.userContentController.addUserScript(
+                WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true)
+            )
+        }
+
+        // Barcode extractor: recognises the official barcode on identity pages
+        // and publishes it for native re-drawing (see ExtractedCode).
+        let extractor = platform.pages[pageIndex].extractor
+        if !extractor.isEmpty, let script = Self.loadScript("hc-extract-\(extractor)") {
+            config.userContentController.addUserScript(
+                WKUserScript(source: script, injectionTime: .atDocumentEnd, forMainFrameOnly: true)
+            )
         }
 
         let webView = WKWebView(frame: .zero, configuration: config)
+        // iPhone Safari UA keeps the platforms on their mobile layouts.
+        webView.customUserAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
+        webView.allowsBackForwardNavigationGestures = true
         webView.navigationDelegate = self
         webView.uiDelegate = self
-        webView.allowsBackForwardNavigationGestures = true
         webViews[key] = webView
-
-        if platform.pages[pageIndex].injectJdIdentity {
-            jdWebViewIDs.insert(ObjectIdentifier(webView))
-            startJdPolling(key: key, webView: webView)
+        webView.load(URLRequest(url: platform.pages[pageIndex].url))
+        if !extractor.isEmpty {
+            startCodePolling(webView, key: key)
         }
         return webView
     }
 
-    /// The official JD identity page renders its code sideways. The original app's
-    /// jd-identity.js re-presents it upright, but only refreshes when snapshot() is
-    /// called, so poll it — and re-inject if the page reloaded without it.
-    private func startJdPolling(key: String, webView: WKWebView) {
-        guard jdTimers[key] == nil, let script = jdIdentityScript else { return }
-        let timer = Timer.scheduledTimer(withTimeInterval: 1.2, repeats: true) { [weak webView] _ in
-            guard let webView else { return }
-            webView.evaluateJavaScript("window.HandyJdIdentity ? 'yes' : 'no'") { result, _ in
-                if (result as? String) == "yes" {
-                    webView.evaluateJavaScript("window.HandyJdIdentity.snapshot()")
-                } else if webView.url?.host == "convenient-h5.jd.com", webView.url?.path == "/identityCode" {
-                    webView.evaluateJavaScript(script)
-                }
-            }
-        }
-        jdTimers[key] = timer
-    }
-
-    func loadIfNeeded(_ webView: WKWebView, key: String, url: URL) {
-        guard loadedURLs[key] != url else { return }
-        loadedURLs[key] = url
-        webView.load(URLRequest(url: url))
-    }
-
     func reload(platform: Platform, pageIndex: Int) {
-        webView(for: platform, pageIndex: pageIndex).reload()
+        let key = key(platform: platform, pageIndex: pageIndex)
+        guard let webView = webViews[key] else { return }
+        if webView.url == nil {
+            webView.load(URLRequest(url: platform.pages[pageIndex].url))
+        } else {
+            webView.reload()
+        }
     }
 
-    /// Clears only this platform's cookies and website data, then reloads its cards.
+    /// Logs the platform out by deleting its cookies and site data,
+    /// then reloads every page so the login screen comes back.
     func logout(platform: Platform) {
-        let dataStore = WKWebsiteDataStore.default()
-        let types = WKWebsiteDataStore.allWebsiteDataTypes()
-
-        dataStore.fetchDataRecords(ofTypes: types) { records in
-            let targets = records.filter { record in
-                platform.logoutDomains.contains { domain in
-                    record.displayName == domain || record.displayName.hasSuffix("." + domain)
+        let store = WKWebsiteDataStore.default()
+        let types: Set<String> = [WKWebsiteDataTypeCookies, WKWebsiteDataTypeLocalStorage,
+                                  WKWebsiteDataTypeSessionStorage, WKWebsiteDataTypeIndexedDBDatabases]
+        store.fetchDataRecords(ofTypes: types) { records in
+            let doomed = records.filter { record in
+                platform.logoutDomains.contains { record.displayName.contains($0) }
+            }
+            store.removeData(ofTypes: types, for: doomed) {
+                DispatchQueue.main.async {
+                    for (index, page) in platform.pages.enumerated() {
+                        let key = self.key(platform: platform, pageIndex: index)
+                        self.codes[key] = nil
+                        self.webViews[key]?.load(URLRequest(url: page.url))
+                    }
                 }
             }
-            dataStore.removeData(ofTypes: types, for: targets) {}
         }
-        dataStore.httpCookieStore.getAllCookies { cookies in
-            for cookie in cookies where platform.logoutDomains.contains(where: { domain in
-                cookie.domain == domain || cookie.domain.hasSuffix("." + domain)
-            }) {
-                dataStore.httpCookieStore.delete(cookie)
+    }
+
+    // MARK: - Native code extraction
+
+    private func startCodePolling(_ webView: WKWebView, key: String) {
+        let id = ObjectIdentifier(webView)
+        codeTimers[id]?.invalidate()
+        let timer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self, weak webView] _ in
+            guard let self, let webView else { return }
+            webView.evaluateJavaScript("window.__hcCode ? JSON.stringify(window.__hcCode) : null") { result, _ in
+                guard let json = result as? String,
+                      let data = json.data(using: .utf8),
+                      let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+                    if self.codes[key] != nil { self.codes[key] = nil }
+                    return
+                }
+                let sig = obj["sig"] as? String ?? ""
+                if self.codes[key]?.sig == sig { return }
+                var extracted = ExtractedCode(
+                    code: obj["code"] as? String ?? "",
+                    phone: obj["phone"] as? String ?? "",
+                    note: obj["note"] as? String ?? "",
+                    sig: sig
+                )
+                if let png = obj["png"] as? String, let data = Data(base64Encoded: png),
+                   let image = UIImage(data: data) {
+                    extracted.image = Self.upright(image)
+                    self.codes[key] = extracted
+                } else if let urlString = obj["imgURL"] as? String, let url = URL(string: urlString) {
+                    self.codes[key] = extracted
+                    URLSession.shared.dataTask(with: url) { data, _, _ in
+                        guard let data, let image = UIImage(data: data) else { return }
+                        DispatchQueue.main.async {
+                            guard self.codes[key]?.sig == sig else { return }
+                            self.codes[key]?.image = Self.upright(image)
+                        }
+                    }.resume()
+                } else {
+                    self.codes[key] = extracted
+                }
             }
         }
+        codeTimers[id] = timer
+    }
 
-        for pageIndex in platform.pages.indices {
-            let key = key(platform: platform, pageIndex: pageIndex)
-            guard let webView = webViews[key] else { continue }
-            loadedURLs[key] = nil
-            loadIfNeeded(webView, key: key, url: platform.pages[pageIndex].url)
+    /// A barcode image taller than it is wide is a sideways code: rotate it upright.
+    /// (An upside-down 1D barcode still scans; a mirrored one would not, and
+    /// rotation never mirrors.)
+    private static func upright(_ image: UIImage) -> UIImage {
+        guard image.size.height > image.size.width else { return image }
+        let newSize = CGSize(width: image.size.height, height: image.size.width)
+        let renderer = UIGraphicsImageRenderer(size: newSize)
+        return renderer.image { context in
+            context.cgContext.translateBy(x: newSize.width / 2, y: newSize.height / 2)
+            context.cgContext.rotate(by: -.pi / 2)
+            image.draw(in: CGRect(x: -image.size.width / 2, y: -image.size.height / 2,
+                                  width: image.size.width, height: image.size.height))
         }
     }
 }
 
-extension WebViewStore: WKNavigationDelegate {
-    func webView(_ webView: WKWebView,
-                 decidePolicyFor navigationAction: WKNavigationAction,
-                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-        guard let url = navigationAction.request.url,
-              let scheme = url.scheme?.lowercased() else {
-            decisionHandler(.cancel)
-            return
-        }
-        // Hand app schemes (official app deep links etc.) to the system instead of failing inside the web view.
-        if !["http", "https", "about", "data", "blob"].contains(scheme) {
-            UIApplication.shared.open(url, options: [:], completionHandler: nil)
-            decisionHandler(.cancel)
-            return
-        }
-        decisionHandler(.allow)
-    }
-}
+// MARK: - Navigation / UI delegates
 
-extension WebViewStore: WKUIDelegate {
-    /// A link or script that asks for a new window (target=_blank / window.open) would
-    /// silently go nowhere without this; load it in the same web view instead.
-    /// Taobao's SMS login depends on this to advance past the verification step.
-    func webView(_ webView: WKWebView,
-                 createWebViewWith configuration: WKWebViewConfiguration,
-                 for navigationAction: WKNavigationAction,
-                 windowFeatures: WKWindowFeatures) -> WKWebView? {
-        if navigationAction.targetFrame == nil {
-            webView.load(navigationAction.request)
+extension WebViewStore: WKNavigationDelegate, WKUIDelegate {
+    /// Login flows (e.g. Taobao SMS verification) often continue through a
+    /// new-window request (target=_blank / window.open). A bare WKWebView drops
+    /// those, which looks like "no next step" — load them in the same view.
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+                 for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if let url = navigationAction.request.url {
+            webView.load(URLRequest(url: url))
         }
         return nil
     }
 }
 
+/// SwiftUI wrapper around the shared, persistent WKWebView for one page.
 struct WebView: UIViewRepresentable {
     let platform: Platform
     let pageIndex: Int
     @ObservedObject var store: WebViewStore
 
     func makeUIView(context: Context) -> WKWebView {
-        let webView = store.webView(for: platform, pageIndex: pageIndex)
-        store.loadIfNeeded(webView, key: "\(platform.id)#\(pageIndex)", url: platform.pages[pageIndex].url)
-        return webView
+        store.webView(for: platform, pageIndex: pageIndex)
     }
 
-    func updateUIView(_ webView: WKWebView, context: Context) {
-        store.loadIfNeeded(webView, key: "\(platform.id)#\(pageIndex)", url: platform.pages[pageIndex].url)
-    }
+    func updateUIView(_ uiView: WKWebView, context: Context) {}
 }
