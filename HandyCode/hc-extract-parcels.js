@@ -74,7 +74,11 @@
     }
     if (data && typeof data === 'object' && typeof data.api === 'string'
         && /packages/i.test(data.api) && !pkgHead) {
-      try { pkgHead = JSON.stringify(data).slice(0, 420).replace(/\s+/g, ' '); } catch (e) {}
+      try {
+        var str = JSON.stringify(data);
+        var gi = str.indexOf('stationPkgGroup');
+        pkgHead = str.slice(gi >= 0 ? gi : 0, (gi >= 0 ? gi : 0) + 520).replace(/\s+/g, ' ');
+      } catch (e) {}
     }
     if (text.length > bigLen) {
       bigLen = text.length;
@@ -174,7 +178,7 @@
   function watchScript(node) {
     if (!node || node.tagName !== 'SCRIPT') return;
     var src = node.src || '';
-    if (!/mtop|h5api|jsonp/i.test(src)) return;
+    if (!/pickup/i.test(src)) return;
     notePath(src);
     node.addEventListener('load', function () {
       try {
