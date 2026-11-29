@@ -54,6 +54,7 @@
   }
 
   function scanText(text) {
+    scanCount++;
     if (!text || text.length < 20 || text.length > 3000000) return;
     var head = text.slice(0, 200);
     if (head.indexOf('{') < 0 && head.indexOf('[') < 0) return;
@@ -64,6 +65,17 @@
   }
 
   var dirty = false;
+  var scanCount = 0;
+  var recentPaths = [];
+  function notePath(u) {
+    try {
+      var path = new URL(String(u), location.href).pathname;
+      if (recentPaths[recentPaths.length - 1] !== path) {
+        recentPaths.push(path);
+        if (recentPaths.length > 4) recentPaths.shift();
+      }
+    } catch (e) {}
+  }
   try {
     var origOpen = XMLHttpRequest.prototype.open;
     var origSend = XMLHttpRequest.prototype.send;
@@ -73,6 +85,7 @@
     };
     XMLHttpRequest.prototype.send = function () {
       var xhr = this;
+      notePath(this.__hcUrl || '');
       xhr.addEventListener('load', function () {
         try {
           var t = xhr.responseType;
@@ -85,7 +98,8 @@
     if (typeof window.fetch === 'function') {
       var origFetch = window.fetch;
       window.fetch = function () {
-        return origFetch.apply(this, arguments).then(function (res) {
+        try { notePath(typeof arguments[0] === 'string' ? arguments[0] : (arguments[0] && arguments[0].url) || ''); } catch (e) {}
+      return origFetch.apply(this, arguments).then(function (res) {
           try {
             res.clone().text().then(scanText).catch(function () {});
           } catch (e) {}
@@ -103,6 +117,9 @@
   }
 
   function report(obj) {
+    obj.debug = 'api:' + Object.keys(apiItems).length
+      + ' scan:' + scanCount
+      + (recentPaths.length ? ' ' + recentPaths.join(' | ') : '');
     window.__hcParcels = obj;
     try { if (window.top !== window) window.top.__hcParcels = obj; } catch (e) {}
     try {
