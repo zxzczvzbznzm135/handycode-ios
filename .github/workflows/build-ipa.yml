@@ -17,7 +17,7 @@ jobs:
       - name: Restore app icon
         run: |
           cd HandyCode/Assets.xcassets/AppIcon.appiconset
-          base64 -d Icon1024.png.b64 > Icon512.png
+          base64 -D -i Icon1024.png.b64 -o Icon512.png
           sips -z 1024 1024 Icon512.png --out Icon1024.png
           rm Icon512.png
 
