@@ -23,7 +23,7 @@ jobs:
 
       - name: Build (no code signing)
         run: |
-          xcodebuild -project HandyCode.xcodeproj -target HandyCode \
+          xcodebuild -project HandyCode.xcodeproj -scheme HandyCode \
             -configuration Release -sdk iphoneos \
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
 
