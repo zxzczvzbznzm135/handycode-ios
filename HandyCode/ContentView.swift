@@ -1,299 +1,301 @@
 import SwiftUI
+import UIKit
 
-/// Layout follows the original HandyCode release article: one page per platform,
-/// identity-code card on top, pending-packages card below, each card refreshing
-/// independently, platform switching in the bottom tab bar. Surfaces use iOS 26
-/// Liquid Glass; the tab bar picks it up automatically.
+/// Our shell — top bar, bottom tab bar, brand-tinted background — hosting the
+/// original HandyCode page controllers (TaobaoPageView / PddPageView /
+/// JdPageView, vendored from xianhe51920/handycode's iOS implementation with
+/// its full script asset set). All page logic — navigation policy, login
+/// flows, in-page card projection, section refresh — is the original author's.
 struct ContentView: View {
-    @StateObject private var store = WebViewStore()
+    @StateObject private var host = PageHost()
     @AppStorage("selectedPlatform") private var selectedID: String = "taobao"
-    @State private var logoutTarget: Platform?
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var selectedPage: Int {
+        PageHost.tabs.first(where: { $0.id == selectedID })?.page ?? 1
+    }
 
     var body: some View {
         TabView(selection: $selectedID) {
-            ForEach(Platform.all) { platform in
-                PlatformPageView(platform: platform, store: store) {
-                    logoutTarget = platform
-                }
-                .tabItem { Label(platform.name, systemImage: platform.systemImage) }
-                .tag(platform.id)
+            ForEach(PageHost.tabs, id: \.page) { tab in
+                PlatformTab(tab: tab, host: host)
+                    .tabItem { Label(tab.name, systemImage: tab.icon) }
+                    .tag(tab.id)
             }
         }
         .onAppear {
-            // A tab stored by an older version may no longer exist (e.g. the merged Cainiao tab).
-            if !Platform.all.contains(where: { $0.id == selectedID }) {
-                selectedID = Platform.all[0].id
+            if !PageHost.tabs.contains(where: { $0.id == selectedID }) {
+                selectedID = PageHost.tabs[0].id
             }
+            host.setDark(colorScheme == .dark)
+            host.handleUpgradeStamp()
+        }
+        .onChange(of: colorScheme) { _, scheme in
+            host.setDark(scheme == .dark)
         }
         .confirmationDialog(
             "退出登录",
             isPresented: Binding(
-                get: { logoutTarget != nil },
-                set: { if !$0 { logoutTarget = nil } }
+                get: { host.pendingLogoutPage != nil },
+                set: { if !$0 { host.pendingLogoutPage = nil } }
             ),
             titleVisibility: .visible
         ) {
             Button("退出并清除登录状态", role: .destructive) {
-                if let platform = logoutTarget { store.logout(platform: platform) }
-                logoutTarget = nil
+                if let page = host.pendingLogoutPage { host.performLogout(page) }
+                host.pendingLogoutPage = nil
             }
-            Button("取消", role: .cancel) { logoutTarget = nil }
+            Button("取消", role: .cancel) { host.pendingLogoutPage = nil }
         } message: {
-            Text("会清除该平台在本应用内的 Cookie 和网页数据，下次打开需要重新登录。")
+            Text("只清除当前平台在应用内的登录态，不影响其他平台。")
+        }
+        .confirmationDialog(
+            "重置淘宝登录态？",
+            isPresented: Binding(
+                get: { host.pendingReset },
+                set: { host.pendingReset = $0 }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("清除并重试", role: .destructive) {
+                host.performResetTaobao()
+                host.pendingReset = false
+            }
+            Button("取消", role: .cancel) { host.pendingReset = false }
+        } message: {
+            Text("只清除应用内淘宝和菜鸟的站点缓存与登录态，不影响拼多多和京东。清除后将自动重新加载淘宝页面。")
         }
     }
 }
 
-private struct PlatformPageView: View {
-    let platform: Platform
-    @ObservedObject var store: WebViewStore
-    let onLogout: () -> Void
-
-    private let headerHeight: CGFloat = 40
-    private let cardSpacing: CGFloat = 12
+private struct PlatformTab: View {
+    let tab: PageHost.Tab
+    @ObservedObject var host: PageHost
 
     var body: some View {
-        GeometryReader { geo in
-            let totalWeight = platform.pages.reduce(0) { $0 + $1.weight }
-            // Reserve room for the floating tab bar so the last card never
-            // slides underneath it.
-            let available = geo.size.height - headerHeight - cardSpacing * CGFloat(platform.pages.count) - 86
-            VStack(spacing: cardSpacing) {
-                header
-                    .frame(height: headerHeight)
-                ForEach(platform.pages.indices, id: \.self) { pageIndex in
-                    SectionCardView(platform: platform, pageIndex: pageIndex, store: store)
-                        .frame(height: available * platform.pages[pageIndex].weight / totalWeight)
-                }
-            }
-            .padding(.horizontal, 12)
-            .padding(.top, 6)
-            .padding(.bottom, 10)
+        VStack(spacing: 12) {
+            header
+                .frame(height: 40)
+            PageHostView(host: host, page: tab.page)
         }
+        .padding(.horizontal, 12)
+        .padding(.top, 6)
+        .padding(.bottom, 10)
         .background(
             LinearGradient(
-                colors: [platform.accent.opacity(0.12), Color(.systemBackground)],
+                colors: [tab.accent.opacity(0.12), Color(.systemBackground)],
                 startPoint: .top,
                 endPoint: .center
             )
             .ignoresSafeArea()
         )
+        .onAppear { host.show(tab.page) }
+        .onDisappear { host.pause(tab.page) }
     }
 
     private var header: some View {
         HStack(spacing: 10) {
-            Image(systemName: platform.systemImage)
+            Image(systemName: tab.icon)
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: 30, height: 30)
-                .background(platform.accent, in: Circle())
-            Text(platform.name)
+                .background(tab.accent, in: Circle())
+            Text(tab.name)
                 .font(.headline)
-            Text("b44")
+            Text("b45")
                 .font(.caption2.weight(.medium))
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 6)
                 .padding(.vertical, 2)
                 .background(.ultraThinMaterial, in: Capsule())
             Spacer()
-            if !platform.logoutDomains.isEmpty {
-                Button(action: onLogout) {
-                    Text("退出登录")
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(.red)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 7)
-                        .glassEffect(.regular.interactive(), in: Capsule())
-                }
-                .buttonStyle(.plain)
-            }
-        }
-    }
-
-}
-
-private struct SectionCardView: View {
-    let platform: Platform
-    let pageIndex: Int
-    @ObservedObject var store: WebViewStore
-    @State private var showPage = false
-
-    private var page: PlatformPage { platform.pages[pageIndex] }
-    private var cardKey: String { "\(platform.id)#\(pageIndex)" }
-    private var code: ExtractedCode? { store.codes[cardKey] ?? nil }
-    private var parcelsState: ParcelsState? { store.parcels[cardKey] ?? nil }
-    private var hasNative: Bool { code != nil || parcelsState != nil }
-    private var nativeSig: String {
-        (code?.sig ?? "") + "|" + (parcelsState.map { "\($0.items.count)-\($0.items.first?.code ?? "")" } ?? "")
-    }
-
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Text(page.title)
-                    .font(.headline)
-                Spacer()
-                Button {
-                    store.reload(platform: platform, pageIndex: pageIndex)
-                } label: {
-                    Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 13, weight: .semibold))
-                        .frame(width: 30, height: 30)
-                        .glassEffect(.regular.interactive(), in: Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("刷新\(page.title)")
-            }
-            .padding(.horizontal, 16)
-            .padding(.top, 10)
-            .padding(.bottom, 8)
-            ZStack {
-                WebView(platform: platform, pageIndex: pageIndex, store: store)
-                if let code, !showPage {
-                    NativeCodePanel(code: code) { showPage = true }
-                        .transition(.opacity)
-                }
-                if let parcelsState, !showPage {
-                    ParcelListPanel(state: parcelsState) { showPage = true }
-                        .transition(.opacity)
-                }
-                if showPage, hasNative {
-                    VStack {
-                        Spacer()
-                        HStack {
-                            Spacer()
-                            Button(code != nil ? "看条码" : "看取件码") { showPage = false }
-                                .font(.caption.weight(.semibold))
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 7)
-                                .glassEffect(.regular.interactive(), in: Capsule())
-                                .buttonStyle(.plain)
-                        }
-                    }
-                    .padding(8)
-                }
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .padding(.horizontal, 10)
-            .padding(.bottom, 10)
-        }
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .onChange(of: nativeSig) { _, _ in showPage = false }
-    }
-}
-
-/// The natively re-drawn barcode: white panel like the original app's cards,
-/// phone number on top, barcode in the middle, code string and update note below.
-private struct NativeCodePanel: View {
-    let code: ExtractedCode
-    let onShowPage: () -> Void
-
-    var body: some View {
-        VStack(spacing: 8) {
-            if !code.phone.isEmpty {
-                Text(code.phone)
+            Button {
+                host.pendingLogoutPage = tab.page
+            } label: {
+                Text("退出登录")
                     .font(.subheadline.weight(.medium))
-                    .foregroundStyle(Color.black.opacity(0.55))
+                    .foregroundStyle(.red)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .glassEffect(.regular.interactive(), in: Capsule())
             }
-            if let image = code.image {
-                Image(uiImage: image)
-                    .resizable()
-                    .interpolation(.none)
-                    .scaledToFit()
-                    .padding(.horizontal, 4)
-            } else {
-                ProgressView()
-                    .frame(maxHeight: 60)
-            }
-            if !code.code.isEmpty {
-                Text(code.code)
-                    .font(.system(.footnote, design: .monospaced))
-                    .foregroundStyle(Color.black.opacity(0.85))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.55)
-            }
-            HStack(alignment: .center) {
-                Text(code.note)
-                    .font(.caption2)
-                    .foregroundStyle(Color.black.opacity(0.45))
-                Spacer()
-                Button("原页", action: onShowPage)
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(Color.blue)
-                    .buttonStyle(.plain)
-            }
+            .buttonStyle(.plain)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.white)
     }
 }
 
-/// The natively re-drawn pending-parcels list: pickup codes only,
-/// none of the official page's banners, promos or extra navigation.
-private struct ParcelListPanel: View {
-    let state: ParcelsState
-    let onShowPage: () -> Void
+private struct PageHostView: UIViewRepresentable {
+    let host: PageHost
+    let page: Int
 
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Text(state.items.isEmpty ? "暂无待取包裹" : "待取件 \(state.items.count) 个")
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(Color.black.opacity(0.5))
-                Spacer()
-                Button("原页", action: onShowPage)
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(Color.blue)
-                    .buttonStyle(.plain)
-            }
-            .padding(.horizontal, 14)
-            .padding(.top, 10)
-            .padding(.bottom, 4)
-            if state.items.isEmpty {
-                Spacer()
-                Image(systemName: "shippingbox")
-                    .font(.system(size: 30))
-                    .foregroundStyle(Color.black.opacity(0.25))
-                Text("包裹到了这里会显示取件码")
-                    .font(.caption)
-                    .foregroundStyle(Color.black.opacity(0.4))
-                    .padding(.top, 8)
-                Spacer()
-            } else {
-                ScrollView {
-                    VStack(spacing: 0) {
-                        ForEach(state.items) { item in
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(item.code)
-                                    .font(.system(.title3, design: .monospaced).weight(.bold))
-                                    .foregroundStyle(Color.black.opacity(0.9))
-                                if !item.title.isEmpty {
-                                    Text(item.title)
-                                        .font(.caption.weight(.medium))
-                                        .foregroundStyle(Color.black.opacity(0.6))
-                                        .lineLimit(1)
-                                }
-                                if !item.detail.isEmpty {
-                                    Text(item.detail)
-                                        .font(.caption2)
-                                        .foregroundStyle(Color.black.opacity(0.45))
-                                        .lineLimit(2)
-                                }
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 9)
-                            if item.id != state.items.last?.id {
-                                Divider().padding(.leading, 14)
-                            }
-                        }
-                    }
+    func makeUIView(context: Context) -> UIView {
+        host.view(for: page)
+    }
+
+    func updateUIView(_ uiView: UIView, context: Context) {}
+}
+
+/// Owns the three vendored page views and wires their callbacks the way the
+/// original MainViewController did: per-platform logout isolation through
+/// SiteDataClearer, reset-then-reload, open-in-client actions, the upgrade
+/// cache clear, and the scan-code brightness boost.
+final class PageHost: ObservableObject {
+    struct Tab {
+        let page: Int
+        let id: String
+        let name: String
+        let icon: String
+        let accent: Color
+    }
+
+    static let tabs: [Tab] = [
+        Tab(page: 1, id: "taobao", name: "淘宝", icon: "bag",
+            accent: Color(red: 1.0, green: 0.42, blue: 0.0)),
+        Tab(page: 2, id: "pdd", name: "拼多多", icon: "cart",
+            accent: Color(red: 0.89, green: 0.16, blue: 0.20)),
+        Tab(page: 3, id: "jd", name: "京东", icon: "box.truck",
+            accent: Color(red: 0.85, green: 0.10, blue: 0.15))
+    ]
+
+    @Published var pendingLogoutPage: Int?
+    @Published var pendingReset = false
+
+    private var taobaoView: TaobaoPageView?
+    private var pddView: PddPageView?
+    private var jdView: JdPageView?
+    private var dark = false
+    private var currentPage = 0
+    private var savedBrightness: CGFloat?
+    private var freshLoadPending = false
+
+    func view(for page: Int) -> UIView {
+        switch page {
+        case 1:
+            if let taobaoView { return taobaoView }
+            let view = TaobaoPageView()
+            view.setDark(dark)
+            if freshLoadPending { view.markUpgradeFreshLoad() }
+            view.onRequestLogout = { [weak self] in self?.pendingLogoutPage = 1 }
+            view.onRequestResetSite = { [weak self] in self?.pendingReset = true }
+            view.onOpenTaobaoApp = {
+                if let url = URL(string: UrlPolicy.taobaoEntry) {
+                    UIApplication.shared.open(url, options: [:])
                 }
             }
+            taobaoView = view
+            return view
+        case 2:
+            if let pddView { return pddView }
+            let view = PddPageView()
+            view.setDark(dark)
+            view.onRequestLogout = { [weak self] in self?.pendingLogoutPage = 2 }
+            view.onOpenClient = {
+                if let url = URL(string: UrlPolicy.pddIdentityAppLink) {
+                    UIApplication.shared.open(url, options: [:])
+                }
+            }
+            pddView = view
+            return view
+        default:
+            if let jdView { return jdView }
+            let view = JdPageView()
+            view.setDark(dark)
+            view.onRequestLogout = { [weak self] in self?.pendingLogoutPage = 3 }
+            jdView = view
+            return view
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.white)
+    }
+
+    func setDark(_ dark: Bool) {
+        self.dark = dark
+        taobaoView?.setDark(dark)
+        pddView?.setDark(dark)
+        jdView?.setDark(dark)
+    }
+
+    func show(_ page: Int) {
+        currentPage = page
+        switch page {
+        case 1: taobaoView?.showPage()
+        case 2: pddView?.showPage()
+        default: jdView?.showPage()
+        }
+        boostBrightness(for: page)
+    }
+
+    func pause(_ page: Int) {
+        restoreBrightness()
+        switch page {
+        case 1: taobaoView?.pausePage()
+        case 2: pddView?.idlePage()
+        default: jdView?.pausePage()
+        }
+        if currentPage == page { currentPage = 0 }
+    }
+
+    func performLogout(_ page: Int) {
+        SiteDataClearer.shared.clear(page: page) { [weak self] in
+            guard let self else { return }
+            switch page {
+            case 1:
+                self.taobaoView?.resetSessionView()
+                if self.currentPage == 1 { self.taobaoView?.showPage() }
+            case 2:
+                self.pddView?.resetSessionView()
+                if self.currentPage == 2 { self.pddView?.showPage() }
+            default:
+                self.jdView?.resetSessionView()
+                if self.currentPage == 3 { self.jdView?.showPage() }
+            }
+        }
+    }
+
+    func performResetTaobao() {
+        guard !SiteDataClearer.shared.isBusy else { return }
+        _ = view(for: 1)
+        taobaoView?.markUpgradeFreshLoad()
+        SiteDataClearer.shared.clear(page: 1) { [weak self] in
+            guard let self else { return }
+            self.taobaoView?.resetSessionView()
+            if self.currentPage == 1 { self.taobaoView?.showPage() }
+        }
+    }
+
+    /// Mirrors the original app: a new build clears the HTTP cache once and
+    /// asks the Taobao page to do one fresh load.
+    func handleUpgradeStamp() {
+        let key = "hcBuildStamp"
+        guard UserDefaults.standard.string(forKey: key) != "b45" else { return }
+        UserDefaults.standard.set("b45", forKey: key)
+        SiteDataClearer.shared.clearHttpCache()
+        if let taobaoView {
+            taobaoView.markUpgradeFreshLoad()
+        } else {
+            freshLoadPending = true
+        }
+    }
+
+    private func boostBrightness(for page: Int) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
+            guard let self, self.currentPage == page, self.savedBrightness == nil else { return }
+            let check: (@escaping (Bool) -> Void) -> Void
+            switch page {
+            case 1: check = { self.taobaoView?.checkVisibleScanCode($0) ?? $0(false) }
+            case 2: check = { self.pddView?.checkVisibleScanCode($0) ?? $0(false) }
+            default: check = { self.jdView?.checkVisibleScanCode($0) ?? $0(false) }
+            }
+            check { visible in
+                guard visible, UIScreen.main.brightness < 0.85 else { return }
+                self.savedBrightness = UIScreen.main.brightness
+                UIScreen.main.brightness = 0.85
+            }
+        }
+    }
+
+    private func restoreBrightness() {
+        if let saved = savedBrightness {
+            UIScreen.main.brightness = saved
+            savedBrightness = nil
+        }
     }
 }
