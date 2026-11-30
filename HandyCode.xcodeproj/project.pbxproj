@@ -9,33 +9,77 @@
 /* Begin PBXBuildFile section */
 		A00000000000000000000011 /* HandyCodeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000001 /* HandyCodeApp.swift */; };
 		A00000000000000000000012 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000002 /* ContentView.swift */; };
-		A00000000000000000000013 /* Platform.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000003 /* Platform.swift */; };
-		A00000000000000000000014 /* WebView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000004 /* WebView.swift */; };
+		A00000000000000000000050 /* AppTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000030 /* AppTheme.swift */; };
+		A00000000000000000000051 /* JdPageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000031 /* JdPageView.swift */; };
+		A00000000000000000000052 /* JdUrlPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000032 /* JdUrlPolicy.swift */; };
+		A00000000000000000000053 /* LogoutSites.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000033 /* LogoutSites.swift */; };
+		A00000000000000000000054 /* PddPageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000034 /* PddPageView.swift */; };
+		A00000000000000000000055 /* PickupLoadingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000035 /* PickupLoadingView.swift */; };
+		A00000000000000000000056 /* PlatformIcons.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000036 /* PlatformIcons.swift */; };
+		A00000000000000000000057 /* ScanCodeVisibility.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000037 /* ScanCodeVisibility.swift */; };
+		A00000000000000000000058 /* SiteDataClearer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000038 /* SiteDataClearer.swift */; };
+		A00000000000000000000059 /* TaobaoPageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000039 /* TaobaoPageView.swift */; };
+		A0000000000000000000005A /* UrlPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000003A /* UrlPolicy.swift */; };
+		A0000000000000000000005B /* WebAssets.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000003B /* WebAssets.swift */; };
 		A00000000000000000000015 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000005 /* Assets.xcassets */; };
-		A00000000000000000000016 /* pdd-same-origin.js in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000006 /* pdd-same-origin.js */; };
-		A00000000000000000000020 /* hc-extract-jd.js in Resources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000000A /* hc-extract-jd.js */; };
-		A00000000000000000000021 /* hc-extract-pdd.js in Resources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000000B /* hc-extract-pdd.js */; };
-		A00000000000000000000025 /* hc-extract-taobao.js in Resources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000000F /* hc-extract-taobao.js */; };
-		A00000000000000000000022 /* jd-orders.js in Resources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000000C /* jd-orders.js */; };
-		A00000000000000000000023 /* hc-extract-parcels.js in Resources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000000D /* hc-extract-parcels.js */; };
-		A00000000000000000000024 /* pdd-login-client.js in Resources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000000E /* pdd-login-client.js */; };
 		A00000000000000000000017 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000007 /* LaunchScreen.storyboard */; };
+		A0000000000000000000005C /* taobao.html in Resources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000003C /* taobao.html */; };
+		A0000000000000000000005D /* cainiao-layout.js in Resources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000003D /* cainiao-layout.js */; };
+		A0000000000000000000005E /* glass-theme-switch.js in Resources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000003E /* glass-theme-switch.js */; };
+		A0000000000000000000005F /* jd-identity.js in Resources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000003F /* jd-identity.js */; };
+		A00000000000000000000060 /* jd-login-theme.js in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000040 /* jd-login-theme.js */; };
+		A00000000000000000000022 /* jd-orders.js in Resources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000000C /* jd-orders.js */; };
+		A00000000000000000000061 /* login-agreements.js in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000041 /* login-agreements.js */; };
+		A00000000000000000000062 /* login-ready.js in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000042 /* login-ready.js */; };
+		A00000000000000000000063 /* official-identity.js in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000043 /* official-identity.js */; };
+		A00000000000000000000064 /* pdd-layout.js in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000044 /* pdd-layout.js */; };
+		A00000000000000000000024 /* pdd-login-client.js in Resources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000000E /* pdd-login-client.js */; };
+		A00000000000000000000065 /* pdd-login-notice.js in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000045 /* pdd-login-notice.js */; };
+		A00000000000000000000016 /* pdd-same-origin.js in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000006 /* pdd-same-origin.js */; };
+		A00000000000000000000066 /* pdd-section-refresh.js in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000046 /* pdd-section-refresh.js */; };
+		A00000000000000000000067 /* phone-theme.js in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000047 /* phone-theme.js */; };
+		A00000000000000000000068 /* pickup-motion.js in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000048 /* pickup-motion.js */; };
+		A00000000000000000000069 /* refresh-controller.js in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000049 /* refresh-controller.js */; };
+		A0000000000000000000006A /* taobao-login-chrome.js in Resources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000004A /* taobao-login-chrome.js */; };
+		A0000000000000000000006B /* taobao-login-theme.js in Resources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000004B /* taobao-login-theme.js */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		A00000000000000000000001 /* HandyCodeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandyCodeApp.swift; sourceTree = "<group>"; };
 		A00000000000000000000002 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
-		A00000000000000000000003 /* Platform.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Platform.swift; sourceTree = "<group>"; };
-		A00000000000000000000004 /* WebView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebView.swift; sourceTree = "<group>"; };
-		A00000000000000000000005 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		A00000000000000000000006 /* pdd-same-origin.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "pdd-same-origin.js"; sourceTree = "<group>"; };
-		A0000000000000000000000A /* hc-extract-jd.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "hc-extract-jd.js"; sourceTree = "<group>"; };
-		A0000000000000000000000B /* hc-extract-pdd.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "hc-extract-pdd.js"; sourceTree = "<group>"; };
-		A0000000000000000000000F /* hc-extract-taobao.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "hc-extract-taobao.js"; sourceTree = "<group>"; };
+		A00000000000000000000030 /* AppTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppTheme.swift; sourceTree = "<group>"; };
+		A00000000000000000000031 /* JdPageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JdPageView.swift; sourceTree = "<group>"; };
+		A00000000000000000000032 /* JdUrlPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JdUrlPolicy.swift; sourceTree = "<group>"; };
+		A00000000000000000000033 /* LogoutSites.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogoutSites.swift; sourceTree = "<group>"; };
+		A00000000000000000000034 /* PddPageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PddPageView.swift; sourceTree = "<group>"; };
+		A00000000000000000000035 /* PickupLoadingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PickupLoadingView.swift; sourceTree = "<group>"; };
+		A00000000000000000000036 /* PlatformIcons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlatformIcons.swift; sourceTree = "<group>"; };
+		A00000000000000000000037 /* ScanCodeVisibility.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanCodeVisibility.swift; sourceTree = "<group>"; };
+		A00000000000000000000038 /* SiteDataClearer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SiteDataClearer.swift; sourceTree = "<group>"; };
+		A00000000000000000000039 /* TaobaoPageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaobaoPageView.swift; sourceTree = "<group>"; };
+		A0000000000000000000003A /* UrlPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UrlPolicy.swift; sourceTree = "<group>"; };
+		A0000000000000000000003B /* WebAssets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebAssets.swift; sourceTree = "<group>"; };
+		A00000000000000000000005 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Assets.xcassets"; sourceTree = "<group>"; };
+		A00000000000000000000007 /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = "LaunchScreen.storyboard"; sourceTree = "<group>"; };
+		A0000000000000000000003C /* taobao.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "taobao.html"; sourceTree = "<group>"; };
+		A0000000000000000000003D /* cainiao-layout.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "cainiao-layout.js"; sourceTree = "<group>"; };
+		A0000000000000000000003E /* glass-theme-switch.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "glass-theme-switch.js"; sourceTree = "<group>"; };
+		A0000000000000000000003F /* jd-identity.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "jd-identity.js"; sourceTree = "<group>"; };
+		A00000000000000000000040 /* jd-login-theme.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "jd-login-theme.js"; sourceTree = "<group>"; };
 		A0000000000000000000000C /* jd-orders.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "jd-orders.js"; sourceTree = "<group>"; };
-		A0000000000000000000000D /* hc-extract-parcels.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "hc-extract-parcels.js"; sourceTree = "<group>"; };
+		A00000000000000000000041 /* login-agreements.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "login-agreements.js"; sourceTree = "<group>"; };
+		A00000000000000000000042 /* login-ready.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "login-ready.js"; sourceTree = "<group>"; };
+		A00000000000000000000043 /* official-identity.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "official-identity.js"; sourceTree = "<group>"; };
+		A00000000000000000000044 /* pdd-layout.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "pdd-layout.js"; sourceTree = "<group>"; };
 		A0000000000000000000000E /* pdd-login-client.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "pdd-login-client.js"; sourceTree = "<group>"; };
-		A00000000000000000000007 /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
+		A00000000000000000000045 /* pdd-login-notice.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "pdd-login-notice.js"; sourceTree = "<group>"; };
+		A00000000000000000000006 /* pdd-same-origin.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "pdd-same-origin.js"; sourceTree = "<group>"; };
+		A00000000000000000000046 /* pdd-section-refresh.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "pdd-section-refresh.js"; sourceTree = "<group>"; };
+		A00000000000000000000047 /* phone-theme.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "phone-theme.js"; sourceTree = "<group>"; };
+		A00000000000000000000048 /* pickup-motion.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "pickup-motion.js"; sourceTree = "<group>"; };
+		A00000000000000000000049 /* refresh-controller.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "refresh-controller.js"; sourceTree = "<group>"; };
+		A0000000000000000000004A /* taobao-login-chrome.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "taobao-login-chrome.js"; sourceTree = "<group>"; };
+		A0000000000000000000004B /* taobao-login-theme.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "taobao-login-theme.js"; sourceTree = "<group>"; };
 		666666666666666666666666 /* HandyCode.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HandyCode.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -71,17 +115,39 @@
 			children = (
 				A00000000000000000000001 /* HandyCodeApp.swift */,
 				A00000000000000000000002 /* ContentView.swift */,
-				A00000000000000000000003 /* Platform.swift */,
-				A00000000000000000000004 /* WebView.swift */,
+				A00000000000000000000030 /* AppTheme.swift */,
+				A00000000000000000000031 /* JdPageView.swift */,
+				A00000000000000000000032 /* JdUrlPolicy.swift */,
+				A00000000000000000000033 /* LogoutSites.swift */,
+				A00000000000000000000034 /* PddPageView.swift */,
+				A00000000000000000000035 /* PickupLoadingView.swift */,
+				A00000000000000000000036 /* PlatformIcons.swift */,
+				A00000000000000000000037 /* ScanCodeVisibility.swift */,
+				A00000000000000000000038 /* SiteDataClearer.swift */,
+				A00000000000000000000039 /* TaobaoPageView.swift */,
+				A0000000000000000000003A /* UrlPolicy.swift */,
+				A0000000000000000000003B /* WebAssets.swift */,
 				A00000000000000000000005 /* Assets.xcassets */,
-				A00000000000000000000006 /* pdd-same-origin.js */,
-				A0000000000000000000000A /* hc-extract-jd.js */,
-				A0000000000000000000000B /* hc-extract-pdd.js */,
-				A0000000000000000000000F /* hc-extract-taobao.js */,
-				A0000000000000000000000C /* jd-orders.js */,
-				A0000000000000000000000D /* hc-extract-parcels.js */,
-				A0000000000000000000000E /* pdd-login-client.js */,
 				A00000000000000000000007 /* LaunchScreen.storyboard */,
+				A0000000000000000000003C /* taobao.html */,
+				A0000000000000000000003D /* cainiao-layout.js */,
+				A0000000000000000000003E /* glass-theme-switch.js */,
+				A0000000000000000000003F /* jd-identity.js */,
+				A00000000000000000000040 /* jd-login-theme.js */,
+				A0000000000000000000000C /* jd-orders.js */,
+				A00000000000000000000041 /* login-agreements.js */,
+				A00000000000000000000042 /* login-ready.js */,
+				A00000000000000000000043 /* official-identity.js */,
+				A00000000000000000000044 /* pdd-layout.js */,
+				A0000000000000000000000E /* pdd-login-client.js */,
+				A00000000000000000000045 /* pdd-login-notice.js */,
+				A00000000000000000000006 /* pdd-same-origin.js */,
+				A00000000000000000000046 /* pdd-section-refresh.js */,
+				A00000000000000000000047 /* phone-theme.js */,
+				A00000000000000000000048 /* pickup-motion.js */,
+				A00000000000000000000049 /* refresh-controller.js */,
+				A0000000000000000000004A /* taobao-login-chrome.js */,
+				A0000000000000000000004B /* taobao-login-theme.js */,
 			);
 			path = HandyCode;
 			sourceTree = "<group>";
@@ -146,14 +212,26 @@
 			buildActionMask = 2147483647;
 			files = (
 				A00000000000000000000015 /* Assets.xcassets in Resources */,
-				A00000000000000000000016 /* pdd-same-origin.js in Resources */,
-				A00000000000000000000020 /* hc-extract-jd.js in Resources */,
-				A00000000000000000000021 /* hc-extract-pdd.js in Resources */,
-				A00000000000000000000025 /* hc-extract-taobao.js in Resources */,
-				A00000000000000000000022 /* jd-orders.js in Resources */,
-				A00000000000000000000023 /* hc-extract-parcels.js in Resources */,
-				A00000000000000000000024 /* pdd-login-client.js in Resources */,
 				A00000000000000000000017 /* LaunchScreen.storyboard in Resources */,
+				A0000000000000000000005C /* taobao.html in Resources */,
+				A0000000000000000000005D /* cainiao-layout.js in Resources */,
+				A0000000000000000000005E /* glass-theme-switch.js in Resources */,
+				A0000000000000000000005F /* jd-identity.js in Resources */,
+				A00000000000000000000060 /* jd-login-theme.js in Resources */,
+				A00000000000000000000022 /* jd-orders.js in Resources */,
+				A00000000000000000000061 /* login-agreements.js in Resources */,
+				A00000000000000000000062 /* login-ready.js in Resources */,
+				A00000000000000000000063 /* official-identity.js in Resources */,
+				A00000000000000000000064 /* pdd-layout.js in Resources */,
+				A00000000000000000000024 /* pdd-login-client.js in Resources */,
+				A00000000000000000000065 /* pdd-login-notice.js in Resources */,
+				A00000000000000000000016 /* pdd-same-origin.js in Resources */,
+				A00000000000000000000066 /* pdd-section-refresh.js in Resources */,
+				A00000000000000000000067 /* phone-theme.js in Resources */,
+				A00000000000000000000068 /* pickup-motion.js in Resources */,
+				A00000000000000000000069 /* refresh-controller.js in Resources */,
+				A0000000000000000000006A /* taobao-login-chrome.js in Resources */,
+				A0000000000000000000006B /* taobao-login-theme.js in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -166,8 +244,18 @@
 			files = (
 				A00000000000000000000011 /* HandyCodeApp.swift in Sources */,
 				A00000000000000000000012 /* ContentView.swift in Sources */,
-				A00000000000000000000013 /* Platform.swift in Sources */,
-				A00000000000000000000014 /* WebView.swift in Sources */,
+				A00000000000000000000050 /* AppTheme.swift in Sources */,
+				A00000000000000000000051 /* JdPageView.swift in Sources */,
+				A00000000000000000000052 /* JdUrlPolicy.swift in Sources */,
+				A00000000000000000000053 /* LogoutSites.swift in Sources */,
+				A00000000000000000000054 /* PddPageView.swift in Sources */,
+				A00000000000000000000055 /* PickupLoadingView.swift in Sources */,
+				A00000000000000000000056 /* PlatformIcons.swift in Sources */,
+				A00000000000000000000057 /* ScanCodeVisibility.swift in Sources */,
+				A00000000000000000000058 /* SiteDataClearer.swift in Sources */,
+				A00000000000000000000059 /* TaobaoPageView.swift in Sources */,
+				A0000000000000000000005A /* UrlPolicy.swift in Sources */,
+				A0000000000000000000005B /* WebAssets.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
